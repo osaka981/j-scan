@@ -181,6 +181,10 @@ input[type="date"]::-webkit-date-and-time-value{text-align:center}
 .sheet::-webkit-scrollbar-track,.listwrap::-webkit-scrollbar-track{background:#E6EBF1}
 .sheet::-webkit-scrollbar-thumb,.listwrap::-webkit-scrollbar-thumb{background:#8FA3B8;border-radius:7px;border:3px solid #E6EBF1}
 .sheet::-webkit-scrollbar-thumb:hover,.listwrap::-webkit-scrollbar-thumb:hover{background:#5E7A96}
+.admtabs{display:flex;gap:2px;margin:10px 0;border-bottom:1px solid #D6DEE7;position:sticky;top:0;background:var(--bg);z-index:4}
+.admtab{flex:1;padding:10px 4px;font-size:14px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:#4A5B6B;cursor:pointer}
+.admtab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.admpane.hide{display:none}
 .jump{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:8px;padding:8px 0 4px;pointer-events:none;z-index:5}
 .jump button{pointer-events:auto;border:1px solid #B9C7D6;background:var(--card);color:var(--blue);font-weight:700;font-size:14px;
   border-radius:20px;padding:10px 14px;font-family:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(18,33,46,.15)}
@@ -553,10 +557,22 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   </p>
   <!-- ★ 2026/09/12: 見ている顧客。社内用で開いた場合は切り替えられる。 -->
   <div class="field" id="admCustField"><label for="admCust">顧客</label>
-    <select id="admCust"></select></div>
+    <div style="display:flex;gap:8px">
+      <select id="admCust" style="flex:1"></select>
+      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:150px">
+    </div></div>
   <div class="field"><label for="admDate">日付</label>
     <input id="admDate" type="date" style="padding:11px 12px;font-size:16px;font-family:inherit;color:var(--ink);border:1.5px solid #7F94AA;border-radius:8px;background:#FFF">
     <p class="note" id="admDateNote"></p></div>
+
+  <!-- ★ 2026-12-10.8: 管理画面のメニューバー -->
+  <div id="admTabs" class="admtabs">
+    <button type="button" class="admtab on" data-tab="today" onclick="admTab('today')">当日</button>
+    <button type="button" class="admtab" data-tab="month" onclick="admTab('month')">月間</button>
+    <button type="button" class="admtab" data-tab="submit" onclick="admTab('submit')">提出用</button>
+    <button type="button" class="admtab" data-tab="settings" onclick="admTab('settings')">設定</button>
+  </div>
+  <div class="admpane" id="pane-today">
   <!-- ★ 2026-10-17.1: 発伝CSV（ゆうプリ）の取込。
        送るのは12桁のお問い合わせ番号だけ。お届け先の名称と住所は端末の中だけに残す。 -->
   <div id="shipBox" class="hide"
@@ -576,12 +592,32 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   <h3>便の一覧</h3>
   <div id="admList"></div>
   <button class="btn wide danger hide" id="btnDelPicked">選択した便を削除する</button>
+  </div><!-- /pane-today -->
 
-  <h3>提出用（お客様へ渡す）</h3>
+  <!-- ★ 2026-12-10.8: 月間（便ごと・日まとめ・範囲絞り） -->
+  <div class="admpane hide" id="pane-month">
+    <div class="field"><label for="amMonth">年月（1か月ぶん）</label>
+      <input id="amMonth" type="month"></div>
+    <p class="note" style="margin:2px 0 6px">または期間で指定（入れたらこちらが優先）。何日〜何日まで細かく指定できます。</p>
+    <div class="field"><label for="amFrom">開始日</label><input id="amFrom" type="date"></div>
+    <div class="field"><label for="amTo">終了日</label><input id="amTo" type="date"></div>
+    <button class="btn wide" id="btnAmShow" type="button">この期間を表示</button>
+    <p class="note" id="amMsg"></p>
+    <div id="amBody"></div>
+    <button class="btn wide hide" id="btnAmCsv" type="button">この期間を明細CSV（1便1行）で書き出す</button>
+    <p class="note">画面は便ごと（日ごとにまとめ・開始/締め）。CSVは1便1行の明細（顧客・日付・曜・便・ドライバー・開始・締め・所要・通常・5cm・合計）。</p>
+  </div>
+
+  <!-- ★ 2026-12-10.8: 提出用（お客様へ渡す） -->
+  <div class="admpane hide" id="pane-submit">
   <button class="btn wide" id="btnSubDay">この日の全便を書き出す（1ファイル）</button>
   <button class="btn wide" id="btnSubZip">便ごとのCSVをまとめて保存（ZIP）</button>
   <button class="btn wide" id="btnSubNew">未書き出しの便だけ書き出す</button>
-  <p class="note">列は 日付・便・ドライバー・サイズ・番号・読取時刻 のみです。便ごとに書き出す場合は、上の一覧から便を開いてください。</p>
+  <p class="note">列は 日付・便・ドライバー・サイズ・番号・読取時刻 のみです。便ごとに書き出す場合は、上の一覧（当日タブ）から便を開いてください。日付は上で選んだ日です。</p>
+  </div>
+
+  <!-- ★ 2026-12-10.8: 設定 -->
+  <div class="admpane hide" id="pane-settings">
 
   <!-- ★ 2026/09/12: 発信先は顧客ごとに異なるため、顧客単位の設定にした。
        顧客用ページからも、弊社の管理ページからも編集できる。 -->
@@ -661,21 +697,6 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
       <p class="note" id="staffPinMsg"></p>
     </details>
 
-    <!-- ★ 2026-12-10.2: 期間の便データ（開始・締め）。顧客を1つ選んで、
-         1か月または開始〜終了の各便を 1便1行で書き出す。社内・お客様・郵便局で使える列。 -->
-    <h3>期間の便データ（開始・締め）</h3>
-    <div class="field"><label for="rngCust">顧客を選ぶ</label>
-      <select id="rngCust"></select></div>
-    <div class="field"><label for="rngMonth">年月（1か月ぶん）</label>
-      <input id="rngMonth" type="month"></div>
-    <p class="note" style="margin:2px 0 6px">または期間で指定（入れたらこちらが優先）</p>
-    <div class="field"><label for="rngFrom">開始日</label>
-      <input id="rngFrom" type="date"></div>
-    <div class="field"><label for="rngTo">終了日</label>
-      <input id="rngTo" type="date"></div>
-    <button class="btn wide" id="btnRngCsv" type="button">この顧客の期間CSVを書き出す（1便1行）</button>
-    <p class="note" id="rngMsg">列：顧客／日付／曜／便／計数ドライバー／運搬ドライバー／開始／締め／所要(分)／通常／5cm／合計。届け先などの個人情報は入りません。</p>
-
     <h3>選択した日のデータ</h3>
     <button class="btn wide danger" id="btnWipeToday">この日のデータを全消去する</button>
     <p class="note">テストで作った便を片付けるためのものです。上で選んだ日の便・読取・記録・写真が、全端末分すべて消えます。</p>
@@ -684,7 +705,8 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <button class="btn wide dim" id="btnExpDay">この日を全部書き出す</button>
     <button class="btn wide dim" id="btnExpAll">全期間を書き出す</button>
     <p class="note">二度読みの検知や電話番号まで含みます。先方に渡すものではありません。</p>
-  </div>
+  </div><!-- /admInternal -->
+  </div><!-- /pane-settings -->
   <div class="jump"><button data-jump="top">先頭へ</button><button data-jump="bottom">末尾へ</button></div>
 </div>
 
@@ -2192,7 +2214,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.7";
+const APP_VER="2026-12-10.8";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -4400,7 +4422,8 @@ function paintAdmCust(){
      顧客からは自社しか見えないので選ぶ余地が無く、顧客名は画面の見出しにも
      出ている。紛らわしいだけなので欄ごと隠す。
      社内用で顧客が1社だけのときも同様に隠す。 */
-  if(!isStaff || isCustMode() || list.length<=1){
+  // ★ 2026-12-10.8: 顧客用URL/非スタッフは隠す。社内用は顧客が1社でも常に出す（IDで呼び出せるように）。
+  if(!isStaff || isCustMode()){
     const c=jetCustById(admCustId);
     sel.innerHTML=`<option value="${admCustId||""}">${(c&&c.name)||"—"}</option>`;
     sel.disabled=true;
@@ -4470,7 +4493,9 @@ function openAdmin(){
   $("admDate").value=admDate;
   updateDateNote();
   try{ shipPaint(); }catch(e){}                                      // ★ 2026-10-17.1
-  renderAdmin(); openSheet("shAdmin");
+  renderAdmin();
+  _amLast=null; try{ admTab('today'); }catch(e){}                    // ★ 2026-12-10.8: 開いたら当日タブから
+  openSheet("shAdmin");
 }
 // ★ 2026/09/12: 社内用で開いたときの顧客切替
 const _admCustSel=$("admCust");
@@ -4480,6 +4505,7 @@ if(_admCustSel) _admCustSel.onchange=function(){
   fetchRemoteDates().then(updateDateNote);
   try{ shipPaint(); }catch(e){}                                      // ★ 2026-10-17.1
   renderAdmin();
+  _amLast=null; try{ if($("pane-month") && !$("pane-month").classList.contains("hide")) amRender(); }catch(e){}  // ★ 2026-12-10.8
 };
 $("admDate").onchange=function(){ admDate=this.value||S.date; this.blur(); renderAdmin();
   try{ shipPaint(); }catch(e){} };                                   // ★ 2026-10-17.1
@@ -4637,7 +4663,7 @@ function renderAdmin(){
 function paintAdminDay(day,remoteLoaded){
   admCurDay=day;
   $("admInternal").className=isStaff?"":"hide";
-  if(isStaff){ try{ staffPinRender(); }catch(e){} try{ _rngFillCust(); }catch(e){} }   // ★ 2026-12-07.1 / 2026-12-10.2
+  if(isStaff){ try{ staffPinRender(); }catch(e){} }   // ★ 2026-12-07.1
   if(!day.shifts.length){
     $("admSummary").innerHTML='<p class="note">'+(remoteLoaded?"この日のデータがありません":"読み込み中")+'</p>';
     $("admList").innerHTML=""; return;
@@ -5097,66 +5123,123 @@ function _rngDateList(from,to){
   }
   return out;
 }
-function _rngFillCust(){
-  const sel=$("rngCust"); if(!sel) return;
-  const cur=sel.value;
-  const list=(typeof jetCustList==="function"?jetCustList():[]).slice()
-    .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ja"));
-  sel.innerHTML=list.map(c=>'<option value="'+String(c.id)+'">'+escH(c.name||("顧客"+c.id))+"</option>").join("");
-  if(cur && list.some(c=>String(c.id)===cur)) sel.value=cur;
-  else{ const mine=String(S.custId||""); if(list.some(c=>String(c.id)===mine)) sel.value=mine; }
-  if(!$("rngMonth").value){ const n=new Date(); $("rngMonth").value=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0"); }
-}
-const _btnRngCsv=$("btnRngCsv");
-if(_btnRngCsv) _btnRngCsv.onclick=async()=>{
-  if(!isStaff) return;
-  const msg=$("rngMsg"); const show=(t,c)=>{ if(msg){ msg.textContent=t; msg.style.color=c||"#A8231C"; } };
-  const custId=String($("rngCust")?.value||"").trim();
-  if(!custId){ show("顧客を選んでください"); return; }
-  const cName=(jetCustById(custId)||{}).name||("顧客"+custId);
-  let from=String($("rngFrom")?.value||""), to=String($("rngTo")?.value||"");
-  if(!(from&&to)){
-    const m=String($("rngMonth")?.value||"");    // YYYY-MM
-    if(!/^\d{4}-\d{2}$/.test(m)){ show("年月、または開始日と終了日を入れてください"); return; }
-    const y=+m.slice(0,4), mo=+m.slice(5,7);
-    from=m+"-01"; to=m+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0");
+/* ★ 2026-12-10.8: 管理画面のメニューバー切り替え。 */
+function admTab(name){
+  ['today','month','submit','settings'].forEach(k=>{ const p=$("pane-"+k); if(p) p.classList.toggle("hide", k!==name); });
+  document.querySelectorAll('#admTabs .admtab').forEach(b=>b.classList.toggle('on', b.getAttribute('data-tab')===name));
+  if(name==='month'){
+    if(!$("amMonth").value){ const n=new Date(); $("amMonth").value=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0"); }
+    if(!_amLast) amRender();
   }
-  const dates=_rngDateList(from,to);
-  if(!dates.length){ show("期間が正しくありません（開始日が終了日より後です）"); return; }
-  if(dates.length>92){ show("期間が長すぎます。92日（約3か月）までにしてください。"); return; }
-  show("書き出し中… "+from+" 〜 "+to,"#4A5B6B");
-  const HEAD="顧客,日付,曜,便,計数ドライバー,運搬ドライバー,開始,締め,所要(分),通常,5cm,合計\n";
-  let out=HEAD, rows=0, daysWith=0;
+}
+/* ★ 2026-12-10.8: 顧客を名前・IDで呼び出す（管理画面）。 */
+function admCustFindGo(){
+  const el=$("admCustFind"); const q=String(el&&el.value||"").trim(); if(!q) return;
+  const qn=q.replace(/\s+/g,"");
+  const hit=jetCustList().find(c=> String(c.id)===q || String(c.name||"").replace(/\s+/g,"").indexOf(qn)>=0);
+  if(hit){
+    admCustId=String(hit.id); if(el) el.value="";
+    try{ paintAdmCust(); }catch(e){}
+    renderAdmin();
+    _amLast=null; if(!$("pane-month").classList.contains("hide")) amRender();
+  }else{
+    const m=$("amMsg"); // 流用はしない。簡潔に知らせる
+    try{ notify("見つかりません","顧客名かIDを確認してください。"); }catch(e){}
+  }
+}
+/* ★ 2026-12-10.8: 月間（便ごと・日まとめ・範囲絞り）。管理画面の admCust と範囲で動く。 */
+function _amCount(j){
+  const n3=(j.c3!=null?Number(j.c3):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)!=="5").length:0))||0;
+  const n5=(j.c5!=null?Number(j.c5):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)==="5").length:0))||0;
+  return {n3:n3,n5:n5};
+}
+function _amRange(){
+  let from=String($("amFrom")?.value||""), to=String($("amTo")?.value||"");
+  if(from&&to) return {from:from,to:to};
+  const m=String($("amMonth")?.value||"");
+  if(!/^\d{4}-\d{2}$/.test(m)) return null;
+  const y=+m.slice(0,4), mo=+m.slice(5,7);
+  return {from:m+"-01", to:m+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0")};
+}
+async function _amFetch(custId,from,to){
+  const dates=_rngDateList(from,to); const days=[];
   for(const date of dates){
-    let v=null;
-    try{ v=await fetchJetScan(custId,date,true); }catch(e){}
+    let v=null; try{ v=await fetchJetScan(custId,date,true); }catch(e){}
     if(!v||typeof v!=="object") continue;
     const recs=Object.values(v).filter(j=>j&&!isGone(j.key));
     if(!recs.length) continue;
-    daysWith++;
-    // その日の締め時刻順に通し番号（未締めは後ろ）
-    recs.sort((a,b)=>{
-      const ac=a.closedAt||0, bc=b.closedAt||0;
-      if(!!ac!==!!bc) return ac?-1:1;
-      return (ac-bc)||((a.startedAt||0)-(b.startedAt||0));
-    });
-    const dow=_RNG_DOW[new Date(date+"T00:00:00").getDay()]||"";
-    recs.forEach((j,i)=>{
-      const n3=(j.c3!=null?Number(j.c3):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)!=="5").length:0))||0;
-      const n5=(j.c5!=null?Number(j.c5):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)==="5").length:0))||0;
-      const mins=(j.startedAt&&j.closedAt)?Math.round((j.closedAt-j.startedAt)/60000):"";
-      // 運搬ドライバーは記録にあれば出す（計数した人と運ぶ人が違う場合）。無ければ空。
-      const row=[cName,date,dow,String(i+1),(j.driverName||""),(j.carrierName||""),
-        j.startedAt?hms(j.startedAt):"", j.closedAt?hms(j.closedAt):"未締め", mins, n3, n5, (n3+n5)];
-      out+=row.map(_csvCell).join(",")+"\n";
-      rows++;
-    });
+    recs.sort((a,b)=>{ const ac=a.closedAt||0,bc=b.closedAt||0; if(!!ac!==!!bc) return ac?-1:1; return (ac-bc)||((a.startedAt||0)-(b.startedAt||0)); });
+    days.push({date:date, dow:_RNG_DOW[new Date(date+"T00:00:00").getDay()]||"", recs:recs});
   }
-  if(!rows){ show("この期間・顧客のデータがありません（"+from+" 〜 "+to+"）"); return; }
-  const fn="便時刻_"+String(cName).replace(/[\\\/:*?"<>|,\s]+/g,"_")+"_"+from.replace(/-/g,"")+"-"+to.replace(/-/g,"")+".csv";
+  return days;
+}
+let _amLast=null;   // {cName,from,to,days}
+async function amRender(){
+  const msg=$("amMsg"); const show=(t,c)=>{ if(msg){ msg.textContent=t; msg.style.color=c||"#A8231C"; } };
+  const body=$("amBody"); if(body) body.innerHTML="";
+  const btn=$("btnAmCsv"); if(btn) btn.classList.add("hide");
+  _amLast=null;
+  if(!isStaff && !isCustMode()) return;
+  const custId=String(admCustId||"").trim();
+  if(!custId){ show("顧客が未選択です"); return; }
+  const cName=(jetCustById(custId)||{}).name||("顧客"+custId);
+  const r=_amRange();
+  if(!r){ show("年月、または開始日と終了日を入れてください"); return; }
+  const dates=_rngDateList(r.from,r.to);
+  if(!dates.length){ show("期間が正しくありません（開始日が終了日より後です）"); return; }
+  if(dates.length>92){ show("期間が長すぎます。92日（約3か月）までにしてください。"); return; }
+  show("読み込み中… "+r.from+" 〜 "+r.to,"#4A5B6B");
+  const days=await _amFetch(custId,r.from,r.to);
+  _amLast={cName:cName,from:r.from,to:r.to,days:days};
+  let bins=0,tot3=0,tot5=0,html="";
+  days.forEach(day=>{
+    let d3=0,d5=0;
+    const rowsHtml=day.recs.map((j,i)=>{
+      const c=_amCount(j); d3+=c.n3; d5+=c.n5;
+      const st=j.startedAt?hhmm(j.startedAt):"—", cl=j.closedAt?hhmm(j.closedAt):"未締め";
+      return '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #EEF1F4">'
+        +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">第'+(i+1)+'便　<span style="font-weight:400;color:#4A5B6B">'+escH(j.driverName||"")+'</span></div>'
+        +'<div style="font-size:12px;color:#1D6FB8;margin-top:1px">開始 '+st+'　締め '+cl+'</div></div>'
+        +'<div style="font-size:15px;font-weight:700;white-space:nowrap">'+(c.n3+c.n5).toLocaleString()+'</div></div>';
+    }).join("");
+    bins+=day.recs.length; tot3+=d3; tot5+=d5;
+    html+='<div style="border:1px solid #D6DEE7;border-radius:8px;overflow:hidden;margin-bottom:8px">'
+      +'<div style="display:flex;justify-content:space-between;padding:7px 10px;background:#F2F5F8;font-size:12px;font-weight:700">'
+      +'<span>'+day.date+'（'+day.dow+'）</span><span style="color:#4A5B6B">'+day.recs.length+'便　'+(d3+d5).toLocaleString()+'</span></div>'
+      +rowsHtml+'</div>';
+  });
+  if(!bins){ show("この期間・顧客のデータがありません（"+r.from+" 〜 "+r.to+"）"); return; }
+  if(body) body.innerHTML=html
+    +'<div style="display:flex;justify-content:space-between;padding:9px 10px;border-top:2px solid #7F94AA;font-weight:700">'
+    +'<span>月合計　'+bins+'便</span><span>'+tot3.toLocaleString()+' ＋ '+tot5.toLocaleString()+' ＝ '+(tot3+tot5).toLocaleString()+'</span></div>';
+  if(btn) btn.classList.remove("hide");
+  show(bins+"便／"+days.length+"日分（"+r.from+" 〜 "+r.to+"）","#2E7D32");
+}
+const _btnAmShow=$("btnAmShow"); if(_btnAmShow) _btnAmShow.onclick=amRender;
+const _btnAmCsv=$("btnAmCsv");
+if(_btnAmCsv) _btnAmCsv.onclick=()=>{
+  if(!_amLast){ return; }
+  const L=_amLast;
+  const HEAD="顧客,日付,曜,便,計数ドライバー,運搬ドライバー,開始,締め,所要(分),通常,5cm,合計\n";
+  let out=HEAD, rows=0;
+  L.days.forEach(day=>{
+    day.recs.forEach((j,i)=>{
+      const c=_amCount(j);
+      const mins=(j.startedAt&&j.closedAt)?Math.round((j.closedAt-j.startedAt)/60000):"";
+      const row=[L.cName,day.date,day.dow,String(i+1),(j.driverName||""),(j.carrierName||""),
+        j.startedAt?hms(j.startedAt):"", j.closedAt?hms(j.closedAt):"未締め", mins, c.n3, c.n5, (c.n3+c.n5)];
+      out+=row.map(_csvCell).join(",")+"\n"; rows++;
+    });
+  });
+  if(!rows) return;
+  const fn="便時刻_"+String(L.cName).replace(/[\\\/:*?"<>|,\s]+/g,"_")+"_"+L.from.replace(/-/g,"")+"-"+L.to.replace(/-/g,"")+".csv";
   download(fn,out);
-  show("書き出しました："+rows+"便／"+daysWith+"日分（"+from+" 〜 "+to+"）","#2E7D32");
 };
+const _admCustFindEl=$("admCustFind");
+if(_admCustFindEl){
+  _admCustFindEl.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); admCustFindGo(); } });
+  _admCustFindEl.addEventListener("change",admCustFindGo);
+}
 function _csvCell(v){
   const s=String(v==null?"":v);
   return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
