@@ -188,6 +188,9 @@ input[type="date"]::-webkit-date-and-time-value{text-align:center}
 #admPick .pickbtn{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:58px;padding:12px 14px;margin-bottom:10px;border:1.5px solid #B9C7D6;border-radius:10px;background:#fff;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 1px 2px rgba(31,52,74,.1)}
 #admPick .pickbtn:active{background:var(--blue-bg);border-color:var(--blue)}
 #admPick .pickbtn .cid{font-size:12px;font-weight:400;color:#6B7A8A}
+.amspin{display:inline-block;width:18px;height:18px;border:3px solid #CFD9E3;border-top-color:var(--blue);border-radius:50%;animation:amspin .8s linear infinite;vertical-align:-4px;margin-right:8px}
+@keyframes amspin{to{transform:rotate(360deg)}}
+.amloading{display:flex;align-items:center;justify-content:center;gap:4px;padding:28px 10px;color:#4A5B6B;font-weight:700;font-size:14px}
 .jump{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:8px;padding:8px 0 4px;pointer-events:none;z-index:5}
 .jump button{pointer-events:auto;border:1px solid #B9C7D6;background:var(--card);color:var(--blue);font-weight:700;font-size:14px;
   border-radius:20px;padding:10px 14px;font-family:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(18,33,46,.15)}
@@ -2226,7 +2229,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.12";
+const APP_VER="2026-12-10.13";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -5210,9 +5213,11 @@ function _amRange(){
   const y=+m.slice(0,4), mo=+m.slice(5,7);
   return {from:m+"-01", to:m+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0")};
 }
-async function _amFetch(custId,from,to){
+async function _amFetch(custId,from,to,onProgress){
   const dates=_rngDateList(from,to); const days=[];
+  let i=0;
   for(const date of dates){
+    i++; if(typeof onProgress==="function") onProgress(i,dates.length);
     let v=null; try{ v=await fetchJetScan(custId,date,true); }catch(e){}
     if(!v||typeof v!=="object") continue;
     const recs=Object.values(v).filter(j=>j&&!isGone(j.key));
@@ -5237,8 +5242,17 @@ async function amRender(){
   const dates=_rngDateList(r.from,r.to);
   if(!dates.length){ show("期間が正しくありません（開始日が終了日より後です）"); return; }
   if(dates.length>92){ show("期間が長すぎます。92日（約3か月）までにしてください。"); return; }
-  show("読み込み中… "+r.from+" 〜 "+r.to,"#4A5B6B");
-  const days=await _amFetch(custId,r.from,r.to);
+  // ★ 2026-12-10.13: 読み込み中はスピナー＋進捗を出し、表示ボタンは二度押し防止で無効化
+  const sbtn=$("btnAmShow"); if(sbtn){ sbtn.disabled=true; }
+  const loadHtml=(n,m)=>'<div class="amloading"><span class="amspin"></span>読み込み中…　'+n+' / '+m+' 日</div>';
+  if(body) body.innerHTML=loadHtml(0,dates.length);
+  show("読み込み中…　"+r.from+" 〜 "+r.to,"#4A5B6B");
+  let days;
+  try{
+    days=await _amFetch(custId,r.from,r.to,(n,m)=>{ if(body) body.innerHTML=loadHtml(n,m); });
+  } finally {
+    if(sbtn){ sbtn.disabled=false; }
+  }
   _amLast={cName:cName,from:r.from,to:r.to,days:days};
   let bins=0,tot3=0,tot5=0,html="";
   days.forEach(day=>{
@@ -5258,7 +5272,7 @@ async function amRender(){
       +'<span>'+day.date+'（'+day.dow+'）</span><span style="color:#4A5B6B">'+day.recs.length+'便　通常 '+d3.toLocaleString()+'・5cm '+d5.toLocaleString()+'・計 '+(d3+d5).toLocaleString()+'</span></div>'
       +rowsHtml+'</div>';
   });
-  if(!bins){ show("この期間・顧客のデータがありません（"+r.from+" 〜 "+r.to+"）"); return; }
+  if(!bins){ if(body) body.innerHTML=""; show("この期間・顧客のデータがありません（"+r.from+" 〜 "+r.to+"）"); return; }
   if(body) body.innerHTML=html
     +'<div style="display:flex;justify-content:space-between;padding:9px 10px;border-top:2px solid #7F94AA;font-weight:700">'
     +'<span>月合計　'+bins+'便</span><span>通常 '+tot3.toLocaleString()+'・5cm '+tot5.toLocaleString()+'・計 '+(tot3+tot5).toLocaleString()+'</span></div>';
