@@ -546,6 +546,8 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <button class="btn sm dim" data-close>戻る</button>
     <!-- ★ 2026/09/12: 誰の画面かが分かるよう顧客名を出す -->
     <span class="ttl" id="admTitle">管理画面</span>
+    <!-- ★ 2026-12-10.11: 顧客の選び直しはヘッダー（ログアウトの横）に -->
+    <button class="btn sm dim hide" id="btnAdmRepick" onclick="admShowPick()">選び直す</button>
     <button class="btn sm dim" id="btnAdmLogout">ログアウト</button>
   </div>
   <!-- ★ 2026/09/12: お気に入り登録のすすめ（顧客用ページのみ表示） -->
@@ -569,8 +571,7 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   <div class="field" id="admCustField"><label for="admCust">顧客</label>
     <div style="display:flex;gap:8px">
       <select id="admCust" style="flex:1"></select>
-      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:140px">
-      <button type="button" class="btn sm dim" id="btnAdmRepick" onclick="admShowPick()" style="white-space:nowrap">選び直す</button>
+      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:150px">
     </div></div>
   <div class="field" id="admDateField"><label for="admDate">日付</label>
     <input id="admDate" type="date" style="padding:11px 12px;font-size:16px;font-family:inherit;color:var(--ink);border:1.5px solid #7F94AA;border-radius:8px;background:#FFF">
@@ -605,18 +606,22 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   <button class="btn wide danger hide" id="btnDelPicked">選択した便を削除する</button>
   </div><!-- /pane-today -->
 
-  <!-- ★ 2026-12-10.8: 月間（便ごと・日まとめ・範囲絞り） -->
+  <!-- ★ 2026-12-10.8 / .11: 月間（便ごと・日まとめ・範囲絞り）。期間指定はカードにまとめる。 -->
   <div class="admpane hide" id="pane-month">
-    <div class="field"><label for="amMonth">年月（1か月ぶん）</label>
-      <input id="amMonth" type="month"></div>
-    <p class="note" style="margin:2px 0 6px">または期間で指定（入れたらこちらが優先）。何日〜何日まで細かく指定できます。</p>
-    <div class="field"><label for="amFrom">開始日</label><input id="amFrom" type="date"></div>
-    <div class="field"><label for="amTo">終了日</label><input id="amTo" type="date"></div>
-    <button class="btn wide" id="btnAmShow" type="button">この期間を表示</button>
-    <p class="note" id="amMsg"></p>
+    <div style="border:1px solid #D6DEE7;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#FBFCFE">
+      <div class="field" style="margin:0 0 6px"><label for="amMonth">年月（1か月ぶん）</label>
+        <input id="amMonth" type="month"></div>
+      <p class="note" style="margin:0 0 8px">または期間で指定（入れたらこちらが優先）。何日〜何日まで細かく指定できます。</p>
+      <div style="display:flex;gap:8px">
+        <div class="field" style="flex:1;margin:0"><label for="amFrom">開始日</label><input id="amFrom" type="date"></div>
+        <div class="field" style="flex:1;margin:0"><label for="amTo">終了日</label><input id="amTo" type="date"></div>
+      </div>
+      <button class="btn wide" id="btnAmShow" type="button" style="margin-top:10px">この期間を表示</button>
+    </div>
+    <p class="note" id="amMsg" style="margin:0 0 8px"></p>
+    <button class="btn wide hide" id="btnAmCsv" type="button" style="margin-bottom:10px">この期間を明細CSV（1便1行）で書き出す</button>
     <div id="amBody"></div>
-    <button class="btn wide hide" id="btnAmCsv" type="button">この期間を明細CSV（1便1行）で書き出す</button>
-    <p class="note">画面は便ごと（日ごとにまとめ・開始/締め）。CSVは1便1行の明細（顧客・日付・曜・便・ドライバー・開始・締め・所要・通常・5cm・合計）。</p>
+    <p class="note" style="margin-top:8px">画面は便ごと（日ごとにまとめ・開始/締め）。CSVは1便1行の明細（顧客・日付・曜・便・ドライバー・開始・締め・所要・通常・5cm・合計）。</p>
   </div>
 
   <!-- ★ 2026-12-10.8: 提出用（お客様へ渡す） -->
@@ -2225,7 +2230,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.10";
+const APP_VER="2026-12-10.11";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -5144,6 +5149,7 @@ const _admPaneEls=['pane-today','pane-month','pane-submit','pane-settings'];
 function admShowPick(){
   const pick=$("admPick"); if(!pick) return;
   _admHeadEls.concat(_admPaneEls).forEach(id=>{ const e=$(id); if(e) e.classList.add("hide"); });
+  const rep=$("btnAdmRepick"); if(rep) rep.classList.add("hide");   // 選択中は選び直す不要
   pick.classList.remove("hide");
   const f=$("admPickFind"); if(f) f.value="";
   try{ const t=$("admTitle"); if(t) t.textContent="管理画面"; }catch(e){}
@@ -5163,6 +5169,7 @@ function admPickChoose(id){
   admCustId=String(id||"");
   const pick=$("admPick"); if(pick) pick.classList.add("hide");
   _admHeadEls.forEach(k=>{ const e=$(k); if(e) e.classList.remove("hide"); });
+  const rep=$("btnAdmRepick"); if(rep) rep.classList.remove("hide");   // ヘッダーの選び直すを出す
   try{ paintAdmCust(); }catch(e){}
   try{ const t=$("admTitle"), c=jetCustById(admCustId); if(t) t.textContent=(c&&c.name)?(c.name+"　管理画面"):"管理画面"; }catch(e){}
   renderAdmin();
