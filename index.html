@@ -547,7 +547,7 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <!-- ★ 2026/09/12: 誰の画面かが分かるよう顧客名を出す -->
     <span class="ttl" id="admTitle">管理画面</span>
     <!-- ★ 2026-12-10.11: 顧客の選び直しはヘッダー（ログアウトの横）に -->
-    <button class="btn sm dim hide" id="btnAdmRepick" onclick="admShowPick()">選び直す</button>
+    <button class="btn sm dim hide" id="btnAdmRepick" onclick="admShowPick()">顧客を選び直す</button>
     <button class="btn sm dim" id="btnAdmLogout">ログアウト</button>
   </div>
   <!-- ★ 2026/09/12: お気に入り登録のすすめ（顧客用ページのみ表示） -->
@@ -568,11 +568,7 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <div id="admPickList"></div>
   </div>
 
-  <div class="field" id="admCustField"><label for="admCust">顧客</label>
-    <div style="display:flex;gap:8px">
-      <select id="admCust" style="flex:1"></select>
-      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:150px">
-    </div></div>
+  <!-- ★ 2026-12-10.12: 顧客欄は撤去。顧客の切替はヘッダーの「顧客を選び直す」から。 -->
   <div class="field" id="admDateField"><label for="admDate">日付</label>
     <input id="admDate" type="date" style="padding:11px 12px;font-size:16px;font-family:inherit;color:var(--ink);border:1.5px solid #7F94AA;border-radius:8px;background:#FFF">
     <p class="note" id="admDateNote"></p></div>
@@ -2230,7 +2226,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.11";
+const APP_VER="2026-12-10.12";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -4512,8 +4508,8 @@ function openAdmin(){
   try{ shipPaint(); }catch(e){}                                      // ★ 2026-10-17.1
   renderAdmin();
   _amLast=null;
-  // ★ 2026-12-10.10: 社内で開いたら、まず顧客選択の画面。顧客用URL(?c=)は自分の顧客で直接。
-  if(isStaff && !isCustMode()){ try{ admShowPick(); }catch(e){} }
+  // ★ 2026-12-10.12: 内部の管理画面（1108も0981も）は、まず顧客選択の画面。顧客用URL(?c=)は自分の顧客で直接。
+  if(!isCustMode()){ try{ admShowPick(); }catch(e){} }
   else { try{ admTab('today'); }catch(e){} }
   openSheet("shAdmin");
 }
@@ -5144,7 +5140,7 @@ function _rngDateList(from,to){
   return out;
 }
 /* ★ 2026-12-10.10: 顧客選択を最初のステップにする。選び直しはヘッダーの「選び直す」から。 */
-const _admHeadEls=['admCustField','admDateField','admTabs'];
+const _admHeadEls=['admDateField','admTabs'];
 const _admPaneEls=['pane-today','pane-month','pane-submit','pane-settings'];
 function admShowPick(){
   const pick=$("admPick"); if(!pick) return;
