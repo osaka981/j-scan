@@ -618,12 +618,12 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   <!-- ★ 2026-12-10.8 / .11: 月間（便ごと・日まとめ・範囲絞り）。期間指定はカードにまとめる。 -->
   <div class="admpane hide" id="pane-month">
     <div style="border:1px solid #D6DEE7;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#FBFCFE">
-      <div class="field" style="margin:0 0 6px"><label for="amMonth">年月（1か月ぶん）</label>
-        <input id="amMonth" type="month"></div>
+      <div class="field" style="margin:0 0 6px"><label for="amMonth">月で指定（1か月分）</label>
+        <input id="amMonth" type="month" style="width:100%;box-sizing:border-box;min-width:0;max-width:100%"></div>
       <p class="note" style="margin:0 0 8px">または期間で指定（入れたらこちらが優先）。何日〜何日まで細かく指定できます。</p>
       <div style="display:flex;gap:8px">
-        <div class="field" style="flex:1;margin:0"><label for="amFrom">開始日</label><input id="amFrom" type="date"></div>
-        <div class="field" style="flex:1;margin:0"><label for="amTo">終了日</label><input id="amTo" type="date"></div>
+        <div class="field" style="flex:1;min-width:0;margin:0"><label for="amFrom">開始日</label><input id="amFrom" type="date" style="width:100%;box-sizing:border-box;min-width:0"></div>
+        <div class="field" style="flex:1;min-width:0;margin:0"><label for="amTo">終了日</label><input id="amTo" type="date" style="width:100%;box-sizing:border-box;min-width:0"></div>
       </div>
       <button class="btn wide" id="btnAmShow" type="button" style="margin-top:10px">この期間を表示</button>
     </div>
@@ -2248,7 +2248,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.14";
+const APP_VER="2026-12-10.15";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
