@@ -2192,7 +2192,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.5";
+const APP_VER="2026-12-10.6";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -3629,7 +3629,26 @@ async function loadJetCusts(){
       try{ localStorage.setItem(JETCUSTS_LS, JSON.stringify(JETCUSTS)); }catch(e){}
     }
   }catch(e){
-    try{ JETCUSTS = JSON.parse(localStorage.getItem(JETCUSTS_LS)||"{}") || {}; }catch(e2){ JETCUSTS={}; }
+    /* ★ 2026-12-10.6: 直接 jet_customers を読めない（匿名の端末は401）ときは、
+       経営管理が書き出す読める写し nikki/pub/jet_customers を読む。
+       端末の控えに重ねる（写しに無い項目＝品目・pinHash などは控えから残す）。
+       写しが読めなければ、従来どおり端末の控えだけで動かす。 */
+    let local={};
+    try{ local = JSON.parse(localStorage.getItem(JETCUSTS_LS)||"{}") || {}; }catch(e2){ local={}; }
+    let mirror=null;
+    try{
+      const rp = await fbFetch(FB_URL+"/nikki/pub/jet_customers.json");
+      if(rp.ok){ const pv = await rp.json(); if(pv && typeof pv==="object" && !pv.error && Object.keys(pv).length) mirror=pv; }
+    }catch(e3){}
+    if(mirror){
+      const merged = Object.assign({}, local);        // 控えを土台に
+      Object.keys(mirror).forEach(id=>{ merged[id] = Object.assign({}, local[id]||{}, mirror[id], {id:String(id)}); });
+      JETCUSTS = merged;
+      try{ console.log("[写し] /nikki/pub/jet_customers から "+Object.keys(mirror).length+"件 を重ねました"); }catch(_e){}
+      if(jetCustList().length){ try{ localStorage.setItem(JETCUSTS_LS, JSON.stringify(JETCUSTS)); }catch(e4){} }
+    }else{
+      JETCUSTS = local;
+    }
     _jetCustNormalize();
   }
 }
