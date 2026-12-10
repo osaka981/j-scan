@@ -2192,7 +2192,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.6";
+const APP_VER="2026-12-10.7";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -3684,14 +3684,27 @@ function custsForId(id){
      一覧は経営管理が書き出す custIds（単価設定と集荷ルートから集めたID）を使う。 */
   const co = companyForId(t);
   const coCusts = (co && Array.isArray(co.custIds) && co.custIds.length) ? co.custIds.map(String) : null;
+  /* ★ 2026-12-10.7: 顧客が担当会社（companyIds）を持つなら、それで精密に絞る。
+     自社（大阪急配）は 'own'、委託会社はその会社コード。
+     companyIds が無い顧客は、従来どおり会社の custIds → corps で絞る。 */
+  const myCo = driverCompanyKey(t);
   return list.filter(c=>{
     const corps = Array.isArray(c.corps) ? c.corps.map(String) : null;
     const drvs  = Array.isArray(c.driverIds) ? c.driverIds.map(String) : null;
-    if(drvs && drvs.indexOf(String(cid))>=0) return true;   // 個別指定があれば優先
-    if(coCusts) return coCusts.indexOf(String(c.id))>=0;    // 会社に担当顧客があればそれで決める
-    if(!corps || !corps.length) return true;                // 未設定なら制限しない
-    return corps.indexOf(String(corp))>=0;
+    const comps = Array.isArray(c.companyIds) ? c.companyIds.map(String) : null;
+    if(drvs && drvs.indexOf(String(cid))>=0) return true;      // 個別指定が最優先
+    if(comps && comps.length) return comps.indexOf(String(myCo))>=0;  // 担当会社（新・精密）
+    if(coCusts) return coCusts.indexOf(String(c.id))>=0;       // 会社の custIds（派生）
+    if(!corps || !corps.length) return true;                   // 未設定なら制限しない
+    return corps.indexOf(String(corp))>=0;                     // 旧 corps
   });
+}
+/* ★ 2026-12-10.7: ドライバーの所属を、顧客の companyIds と突き合わせる鍵にする。
+   自社（大阪急配）は 'own'、委託会社はその会社コード。 */
+function driverCompanyKey(id){
+  if(corpFromId(id)==="1") return "own";
+  const co = companyForId(id);
+  return co ? String(co.code||co.companyCode||co.id||"") : "";
 }
 function escH(v){
   return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
