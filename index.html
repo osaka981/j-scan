@@ -2248,7 +2248,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.16";
+const APP_VER="2026-12-10.17";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -2329,7 +2329,14 @@ function ask(o){
 }
 function askClose(){ askOpen=false; askOnOk=null; askOnAlt=null; askOnAlt2=null; $("askScrim").classList.remove("on"); $("askBox").classList.remove("on"); }
 $("askCancel").onclick=askClose;
-$("askScrim").onclick=askClose;
+/* ★ 2026-12-10.17: スマホで入力欄をタップするとキーボードが出て画面がずれ、
+   直後に発火する「遅れてくるクリック」が背景に当たって勝手に閉じていた。
+   背景を実際に押し下げたとき（pointerdownが背景上）だけ閉じる。
+   指を置いた場所がダイアログ内なら背景のpointerdownは発火しないので、
+   ゴーストクリックでは閉じない。 */
+let _askScrimArmed=false;
+$("askScrim").addEventListener("pointerdown",function(e){ _askScrimArmed=(e.target===this); });
+$("askScrim").onclick=function(){ if(_askScrimArmed){ _askScrimArmed=false; askClose(); } };
 $("askOk").onclick=()=>{
   const v=$("askInput").value;
   const chk=!!($("askChk") && $("askChk").checked);   // ★ 2026/09/12
