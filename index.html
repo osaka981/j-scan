@@ -851,6 +851,12 @@ try{
 <script>
 "use strict";
 const KEY="jet-scan-v2", AKEY="jet-scan-archive-v2";
+/* ★ 2026-12-10.5: 便ごと保存。読取のたびに「その日ぜんぶ」を書き直すと、
+   日が進むほど保存が重くなり、端末が固まって頭1桁落ちなどの原因になっていた。
+   読取中は「開いている便の番号」だけをこの副キーに保存し（便は数百件なので常に軽い）、
+   その日ぜんぶの本保存は便の開始・締めなど区切りのときだけにする。
+   起動時に本保存（KEY）へ副キーの新しい番号を取り込む。副キーは追加だけで形式は変えない。 */
+const LIVEKEY=KEY+"-live";
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const hhmm=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");};
@@ -863,10 +869,20 @@ let selMode=false, sel=new Set();
 function blank(){ return {date:today(),shifts:[],active:-1,dupLog:[],delLog:[],ends:[],oddLog:[]}; }
 function load(){
   try{
-    const raw=localStorage.getItem(KEY); if(!raw) return blank();
+    const raw=localStorage.getItem(KEY); if(!raw){ try{ localStorage.removeItem(LIVEKEY); }catch(e){} return blank(); }
     const s=JSON.parse(raw);
-    if(s.date!==today()){ archive(s); return blank(); }
-    s.dupLog=s.dupLog||[]; s.delLog=s.delLog||[]; s.ends=s.ends||[]; s.oddLog=s.oddLog||[]; return s;
+    if(s.date!==today()){ archive(s); try{ localStorage.removeItem(LIVEKEY); }catch(e){} return blank(); }
+    s.dupLog=s.dupLog||[]; s.delLog=s.delLog||[]; s.ends=s.ends||[]; s.oddLog=s.oddLog||[];
+    // ★ 2026-12-10.5: 副キー（開いている便の最新の番号）を取り込む。
+    //   本保存より新しい（件数が多い）ときだけ採用する。
+    try{
+      const liv=JSON.parse(localStorage.getItem(LIVEKEY)||"null");
+      if(liv && liv.id!=null && Array.isArray(liv.scans)){
+        const sh=(s.shifts||[]).find(x=>x && x.id===liv.id);
+        if(sh && liv.scans.length>((sh.scans&&sh.scans.length)||0)) sh.scans=liv.scans;
+      }
+    }catch(e){}
+    return s;
   }catch(e){ return blank(); }
 }
 function mergeDay(t,x){
@@ -921,6 +937,21 @@ function saveSoon(){                        // 読取のたびの保存を最大
   if(now-saveLast>250){ saveLast=now; save(); return; }
   if(saveT) return;
   saveT=setTimeout(()=>{ saveT=null; saveLast=Date.now(); save(); },250);
+}
+/* ★ 2026-12-10.5: 読取中は「開いている便の番号」だけを副キーに保存する。
+   便は数百件なので常に軽い。全日分の本保存（save）は区切りのときだけに任せる。 */
+function saveLive(){
+  try{
+    const sh=cur();
+    if(sh) localStorage.setItem(LIVEKEY, JSON.stringify({id:sh.id, scans:sh.scans||[]}));
+  }catch(e){ /* 空き容量不足などは cloud 側の控えに任せる */ }
+}
+let liveT=null, liveLast=0;
+function saveScanSoon(){                     // 読取のたびはこちら（全日分は書き直さない）
+  const now=Date.now();
+  if(now-liveLast>250){ liveLast=now; saveLive(); return; }
+  if(liveT) return;
+  liveT=setTimeout(()=>{ liveT=null; liveLast=Date.now(); saveLive(); },250);
 }
 ["pagehide","blur"].forEach(ev=>window.addEventListener(ev,()=>{ if(saveT){ clearTimeout(saveT); saveT=null; } save(); }));
 // ★ 2026/09/16: 画面が隠れた時点でも必ず保存する（iPhone は裏に回ったあと予告なく終了されることがある）
@@ -2161,7 +2192,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.4";
+const APP_VER="2026-12-10.5";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -2490,7 +2521,7 @@ function commit(no){
   sh.scans.push({no:no,size:size,ts:Date.now()});
   if(size===3) sh.c3=(sh.c3||0)+1; else sh.c5=(sh.c5||0)+1;
   lastScanAt=Date.now(); paintLastRead();
-  saveSoon(); markDirty(sh);
+  saveScanSoon(); markDirty(sh);   // ★ 2026-12-10.5: 読取中は開いている便だけ保存（全日分は書き直さない）
   const mj=majorHead();
   if(mj) addOkHead(mj.head);      // 最初に立った多数派は、以後8割を割っても正規のまま
   if(mj||okHeads().length){
