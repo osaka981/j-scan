@@ -181,10 +181,13 @@ input[type="date"]::-webkit-date-and-time-value{text-align:center}
 .sheet::-webkit-scrollbar-track,.listwrap::-webkit-scrollbar-track{background:#E6EBF1}
 .sheet::-webkit-scrollbar-thumb,.listwrap::-webkit-scrollbar-thumb{background:#8FA3B8;border-radius:7px;border:3px solid #E6EBF1}
 .sheet::-webkit-scrollbar-thumb:hover,.listwrap::-webkit-scrollbar-thumb:hover{background:#5E7A96}
-.admtabs{display:flex;gap:2px;margin:10px 0;border-bottom:1px solid #D6DEE7;position:sticky;top:0;background:var(--bg);z-index:4}
-.admtab{flex:1;padding:10px 4px;font-size:14px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;color:#4A5B6B;cursor:pointer}
-.admtab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.admtabs{display:flex;gap:4px;margin:12px 0;padding:4px;background:#E7EDF3;border:1px solid #CFD9E3;border-radius:11px;position:sticky;top:0;z-index:4;box-shadow:inset 0 1px 2px rgba(31,52,74,.08)}
+.admtab{flex:1;padding:10px 4px;font-size:14px;font-weight:700;background:none;border:none;border-radius:8px;color:#4A5B6B;cursor:pointer;transition:background .12s}
+.admtab.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(31,52,74,.22)}
 .admpane.hide{display:none}
+#admPick .pickbtn{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:58px;padding:12px 14px;margin-bottom:10px;border:1.5px solid #B9C7D6;border-radius:10px;background:#fff;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 1px 2px rgba(31,52,74,.1)}
+#admPick .pickbtn:active{background:var(--blue-bg);border-color:var(--blue)}
+#admPick .pickbtn .cid{font-size:12px;font-weight:400;color:#6B7A8A}
 .jump{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:8px;padding:8px 0 4px;pointer-events:none;z-index:5}
 .jump button{pointer-events:auto;border:1px solid #B9C7D6;background:var(--card);color:var(--blue);font-weight:700;font-size:14px;
   border-radius:20px;padding:10px 14px;font-family:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(18,33,46,.15)}
@@ -556,12 +559,20 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     正式な数量は、郵便局の引受数でご確認・ご照合ください。
   </p>
   <!-- ★ 2026/09/12: 見ている顧客。社内用で開いた場合は切り替えられる。 -->
+  <!-- ★ 2026-12-10.10: 顧客選択の画面（管理画面に入ると最初に出す） -->
+  <div id="admPick" class="hide">
+    <p class="note" style="margin:4px 0 10px">どの顧客の画面を開きますか。</p>
+    <div class="field"><input id="admPickFind" type="text" inputmode="text" placeholder="顧客名・IDで絞り込み" autocomplete="off" oninput="admPickRender()"></div>
+    <div id="admPickList"></div>
+  </div>
+
   <div class="field" id="admCustField"><label for="admCust">顧客</label>
     <div style="display:flex;gap:8px">
       <select id="admCust" style="flex:1"></select>
-      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:150px">
+      <input id="admCustFind" type="text" inputmode="text" placeholder="顧客名/IDで呼び出す" autocomplete="off" style="width:140px">
+      <button type="button" class="btn sm dim" id="btnAdmRepick" onclick="admShowPick()" style="white-space:nowrap">選び直す</button>
     </div></div>
-  <div class="field"><label for="admDate">日付</label>
+  <div class="field" id="admDateField"><label for="admDate">日付</label>
     <input id="admDate" type="date" style="padding:11px 12px;font-size:16px;font-family:inherit;color:var(--ink);border:1.5px solid #7F94AA;border-radius:8px;background:#FFF">
     <p class="note" id="admDateNote"></p></div>
 
@@ -2214,7 +2225,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.9";
+const APP_VER="2026-12-10.10";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -4495,7 +4506,10 @@ function openAdmin(){
   updateDateNote();
   try{ shipPaint(); }catch(e){}                                      // ★ 2026-10-17.1
   renderAdmin();
-  _amLast=null; try{ admTab('today'); }catch(e){}                    // ★ 2026-12-10.8: 開いたら当日タブから
+  _amLast=null;
+  // ★ 2026-12-10.10: 社内で開いたら、まず顧客選択の画面。顧客用URL(?c=)は自分の顧客で直接。
+  if(isStaff && !isCustMode()){ try{ admShowPick(); }catch(e){} }
+  else { try{ admTab('today'); }catch(e){} }
   openSheet("shAdmin");
 }
 // ★ 2026/09/12: 社内用で開いたときの顧客切替
@@ -5124,6 +5138,37 @@ function _rngDateList(from,to){
   }
   return out;
 }
+/* ★ 2026-12-10.10: 顧客選択を最初のステップにする。選び直しはヘッダーの「選び直す」から。 */
+const _admHeadEls=['admCustField','admDateField','admTabs'];
+const _admPaneEls=['pane-today','pane-month','pane-submit','pane-settings'];
+function admShowPick(){
+  const pick=$("admPick"); if(!pick) return;
+  _admHeadEls.concat(_admPaneEls).forEach(id=>{ const e=$(id); if(e) e.classList.add("hide"); });
+  pick.classList.remove("hide");
+  const f=$("admPickFind"); if(f) f.value="";
+  try{ const t=$("admTitle"); if(t) t.textContent="管理画面"; }catch(e){}
+  admPickRender();
+}
+function admPickRender(){
+  const box=$("admPickList"); if(!box) return;
+  const q=String($("admPickFind")?.value||"").trim().replace(/\s+/g,"");
+  let list=(typeof jetCustList==="function"?jetCustList():[]).slice()
+    .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ja"));
+  if(q) list=list.filter(c=>String(c.name||"").replace(/\s+/g,"").indexOf(q)>=0 || String(c.id).indexOf(q)>=0);
+  if(!list.length){ box.innerHTML='<p class="note">顧客がありません。経営管理で計数顧客を登録してください。</p>'; return; }
+  box.innerHTML=list.map(c=>'<button type="button" class="pickbtn" onclick="admPickChoose(\''+escH(String(c.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'"))+'\')">'
+    +'<span>'+escH(c.name||("顧客"+c.id))+'</span><span class="cid">ID '+escH(String(c.id))+'　開く ›</span></button>').join("");
+}
+function admPickChoose(id){
+  admCustId=String(id||"");
+  const pick=$("admPick"); if(pick) pick.classList.add("hide");
+  _admHeadEls.forEach(k=>{ const e=$(k); if(e) e.classList.remove("hide"); });
+  try{ paintAdmCust(); }catch(e){}
+  try{ const t=$("admTitle"), c=jetCustById(admCustId); if(t) t.textContent=(c&&c.name)?(c.name+"　管理画面"):"管理画面"; }catch(e){}
+  renderAdmin();
+  _amLast=null;
+  admTab('today');
+}
 /* ★ 2026-12-10.8: 管理画面のメニューバー切り替え。 */
 function admTab(name){
   ['today','month','submit','settings'].forEach(k=>{ const p=$("pane-"+k); if(p) p.classList.toggle("hide", k!==name); });
@@ -5201,18 +5246,19 @@ async function amRender(){
       return '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #EEF1F4">'
         +'<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700">第'+(i+1)+'便　<span style="font-weight:400;color:#4A5B6B">'+escH(j.driverName||"")+'</span></div>'
         +'<div style="font-size:12px;color:#1D6FB8;margin-top:1px">開始 '+st+'　締め '+cl+'</div></div>'
-        +'<div style="font-size:15px;font-weight:700;white-space:nowrap">'+(c.n3+c.n5).toLocaleString()+'</div></div>';
+        +'<div style="text-align:right;white-space:nowrap"><div style="font-size:15px;font-weight:700">'+(c.n3+c.n5).toLocaleString()+'</div>'
+        +'<div style="font-size:11px;color:#6B7A8A">通常 '+c.n3.toLocaleString()+'・5cm '+c.n5.toLocaleString()+'</div></div></div>';
     }).join("");
     bins+=day.recs.length; tot3+=d3; tot5+=d5;
     html+='<div style="border:1px solid #D6DEE7;border-radius:8px;overflow:hidden;margin-bottom:8px">'
       +'<div style="display:flex;justify-content:space-between;padding:7px 10px;background:#F2F5F8;font-size:12px;font-weight:700">'
-      +'<span>'+day.date+'（'+day.dow+'）</span><span style="color:#4A5B6B">'+day.recs.length+'便　'+(d3+d5).toLocaleString()+'</span></div>'
+      +'<span>'+day.date+'（'+day.dow+'）</span><span style="color:#4A5B6B">'+day.recs.length+'便　通常 '+d3.toLocaleString()+'・5cm '+d5.toLocaleString()+'・計 '+(d3+d5).toLocaleString()+'</span></div>'
       +rowsHtml+'</div>';
   });
   if(!bins){ show("この期間・顧客のデータがありません（"+r.from+" 〜 "+r.to+"）"); return; }
   if(body) body.innerHTML=html
     +'<div style="display:flex;justify-content:space-between;padding:9px 10px;border-top:2px solid #7F94AA;font-weight:700">'
-    +'<span>月合計　'+bins+'便</span><span>'+tot3.toLocaleString()+' ＋ '+tot5.toLocaleString()+' ＝ '+(tot3+tot5).toLocaleString()+'</span></div>';
+    +'<span>月合計　'+bins+'便</span><span>通常 '+tot3.toLocaleString()+'・5cm '+tot5.toLocaleString()+'・計 '+(tot3+tot5).toLocaleString()+'</span></div>';
   if(btn) btn.classList.remove("hide");
   show(bins+"便／"+days.length+"日分（"+r.from+" 〜 "+r.to+"）","#2E7D32");
 }
