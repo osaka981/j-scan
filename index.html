@@ -308,7 +308,17 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <div class="field" id="sCustField"><label>顧客</label>
       <select id="sCust" style="display:none"></select>
       <div id="sCustBtns"></div>
-      <div class="note" id="sCustMsg" style="margin-top:4px"></div></div>
+      <div class="note" id="sCustMsg" style="margin-top:4px"></div>
+      <!-- ★ 2026-12-10.3: 担当外の顧客を名前・IDで呼び出す（急な応援用）。
+           ふだんの一覧は担当分だけ。ここで呼び出した顧客はこの便だけ担当外として記録する。 -->
+      <div id="sCustExtra" style="display:none;margin-top:8px">
+        <button type="button" id="sCustExtraToggle" onclick="_custExtraToggle()"
+          style="background:none;border:none;color:var(--blue);font-size:14px;text-decoration:underline;padding:4px 0;cursor:pointer">担当外の顧客を呼び出す</button>
+        <div id="sCustSearchWrap" style="display:none;margin-top:6px">
+          <input id="sCustSearch" type="text" inputmode="text" autocomplete="off" placeholder="顧客名またはID" oninput="_custSearchRender()">
+          <div id="sCustSearchRes" style="margin-top:6px"></div>
+        </div>
+      </div></div>
     <div class="field"><label for="sId">ID</label><input id="sId" type="tel" inputmode="numeric" autocomplete="off">
       <div class="note" id="sIdMsg" style="margin-top:4px"></div></div>
     <div class="field"><label for="sBin">便名</label><input id="sBin" type="text" placeholder="第1便"></div>
@@ -634,6 +644,37 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
       <button class="btn wide dim" id="btnErrTest" type="button">エラー音だけ鳴らす</button>
       <p class="note" id="asessNote" style="font-size:11px"></p>
     </details>
+
+    <!-- ★ 2026-12-07.1: 社内の暗証番号の変更（社内用のみ）。
+         初期値(1108)は公開ソースから割れるため、強い暗証番号に変えてもらう。 -->
+    <details id="admStaffPinBox" style="margin-top:10px;border:1px solid #D6DEE7;border-radius:8px;padding:8px 10px;">
+      <summary style="font-weight:700;cursor:pointer;">社内の暗証番号を変更</summary>
+      <p class="note" id="staffPinState" style="font-weight:700;margin:8px 0"></p>
+      <p class="note" style="margin:0 0 8px">全端末で共通です。変えると、次回から全員が新しい番号で開きます。初期値のままだと公開ソースから割り出せるため、8文字以上の英数字に変えてください。</p>
+      <div class="field"><label for="spinCur">今の暗証番号</label>
+        <input id="spinCur" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="spinNew">新しい暗証番号（8文字以上）</label>
+        <input id="spinNew" type="password" autocomplete="new-password"></div>
+      <div class="field"><label for="spinNew2">新しい暗証番号（確認）</label>
+        <input id="spinNew2" type="password" autocomplete="new-password"></div>
+      <button class="btn wide" id="btnStaffPinChange" type="button">社内の暗証番号を変更する</button>
+      <p class="note" id="staffPinMsg"></p>
+    </details>
+
+    <!-- ★ 2026-12-10.2: 期間の便データ（開始・締め）。顧客を1つ選んで、
+         1か月または開始〜終了の各便を 1便1行で書き出す。社内・お客様・郵便局で使える列。 -->
+    <h3>期間の便データ（開始・締め）</h3>
+    <div class="field"><label for="rngCust">顧客を選ぶ</label>
+      <select id="rngCust"></select></div>
+    <div class="field"><label for="rngMonth">年月（1か月ぶん）</label>
+      <input id="rngMonth" type="month"></div>
+    <p class="note" style="margin:2px 0 6px">または期間で指定（入れたらこちらが優先）</p>
+    <div class="field"><label for="rngFrom">開始日</label>
+      <input id="rngFrom" type="date"></div>
+    <div class="field"><label for="rngTo">終了日</label>
+      <input id="rngTo" type="date"></div>
+    <button class="btn wide" id="btnRngCsv" type="button">この顧客の期間CSVを書き出す（1便1行）</button>
+    <p class="note" id="rngMsg">列：顧客／日付／曜／便／計数ドライバー／運搬ドライバー／開始／締め／所要(分)／通常／5cm／合計。届け先などの個人情報は入りません。</p>
 
     <h3>選択した日のデータ</h3>
     <button class="btn wide danger" id="btnWipeToday">この日のデータを全消去する</button>
@@ -1580,7 +1621,11 @@ async function loadMaster(force){
       name:x.name||"",tel:x.tel||"",company:x.company||"",
       uid:String(x.uid||""),empNoHistory:Array.isArray(x.empNoHistory)?x.empNoHistory.map(String):[],
       officeType:x.officeType||"",workType:x.workType||"",retired:!!x.retired})),
-      companies:asArr(c).map(x=>({code:String(x.companyCode||""),name:x.name||"",owner:String(x.ownerLoginId||"")})),at:Date.now()};
+      /* ★ 2026-12-04.1: custIds（その会社が扱える顧客のID一覧）を拾う。
+         経営管理が nikki/pub/companies に書き出しているが、ここで捨てていたため
+         開始画面の顧客の絞りに使えていなかった。日報アプリは同じ一覧で絞っている。 */
+      companies:asArr(c).map(x=>({code:String(x.companyCode||""),name:x.name||"",owner:String(x.ownerLoginId||""),
+        custIds:Array.isArray(x.custIds)?x.custIds.map(String):[]})),at:Date.now()};
     /* ★ 2026-10-17.3: 中身が取れたときだけ端末の控えを更新する。
        読めなかった日に空で上書きすると、そのあと通信が戻っても
        控えが空のままになり、現場で「IDを入れても名前が出ない」が続く。
@@ -2116,7 +2161,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-10-17.3";
+const APP_VER="2026-12-10.4";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -2672,7 +2717,9 @@ $("btnStart").onclick=()=>{
     companyId:String((findDriver(id)||{}).companyId||""),
     registered:idState.kind==="driver",
     custId:custId, custName:cust.name||"",
+    custExt:(String(_custForced)===String(custId)),   // ★ 2026-12-10.3: 担当外で始めた便の印
     startedAt:Date.now(),closedAt:null,closed:false,scans:[]});
+  _custForced="";                                       // 担当外の呼び出しはこの便かぎり
   S.active=S.shifts.length-1; save();
   markDirty(cur());
   mode3=true; selMode=false; sel.clear();
@@ -2875,11 +2922,18 @@ function notifyLocked(){
 // 通常時は速度を問わず受け付ける。入力欄にカーソルがあるときだけ、
 // 「打ち終えるまでの合計時間」でリーダー（速い）と手入力（遅い）を区別する。
 let buf="", bufT=0, bufStart=0, bufOther=0;
+/* ★ 2026-12-10.4: 区切り時間を800ms→2500msに広げる。
+   リーダーは1件を必ずEnterで区切るので、キーとキーの間が空いたら区切る必要はあまり無い。
+   以前は、1件のスキャンの途中で端末が800ms以上固まる（保存や同期が重なるなど）と、
+   2文字目が来たときに「区切り」と誤判定し、受け取り済みの頭1文字を捨てて11桁になっていた。
+   2500msなら、途中で少し固まっても頭を捨てない。長く放置した古い溜めは従来どおり区切って捨てる。
+   ※ 固まり自体を無くす「便ごと保存」は次の版で入れる。 */
+const SCAN_GAP_MS=2500;
 document.addEventListener("keydown",e=>{
   const el=document.activeElement;
   const inField=!!(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   const now=Date.now();
-  if(now-bufT>800){ buf=""; bufStart=now; bufOther=0; }
+  if(now-bufT>SCAN_GAP_MS){ buf=""; bufStart=now; bufOther=0; }
   bufT=now;
 
   if(e.key==="Enter"||e.key==="Tab"){
@@ -3555,16 +3609,36 @@ async function loadJetCusts(){
    担当は経営管理の計数顧客マスタで設定する（corps: ["1","2"] など。
    1=大阪急配 2=株式会社UP 9=その他。未設定の顧客は全員に出す）。
    IDが未入力のうちは顧客名を一切出さない。 */
+/* ★ 2026-12-04.1: そのIDの所属会社（委託会社台帳の1件）を返す。
+   会社IDで入った場合はその会社、ドライバーIDで入った場合は
+   その人の所属会社名から会社を引く。自社（大阪急配）は委託会社台帳に
+   いないため null になり、従来どおり corps での判定に落ちる。 */
+function companyForId(id){
+  const direct = findCompany(id);
+  if(direct) return direct;
+  const d = findDriver(id);
+  const nm = String((d&&d.company)||"").replace(/\s+/g,"");
+  if(!nm) return null;
+  const list = (MASTER && Array.isArray(MASTER.companies)) ? MASTER.companies : [];
+  return list.find(c=>String(c.name||"").replace(/\s+/g,"")===nm) || null;
+}
 function custsForId(id){
   const list = jetCustList();
   const t = String(id||"").trim();
   if(!t) return [];
-  const corp = corpFromId(t);                      // "1" / "2" / "9"
+  const corp = corpFromId(t);                      // "1" / "2" / "9"（記録用の区分）
   const cid  = canonId(t);
+  /* ★ 2026-12-04.1: 委託会社は「その会社が扱える顧客」で絞る。
+     以前は会社名の決め打ち（大阪急配=1 / UP=2 / それ以外=9）だったため、
+     委託会社が増えると全社が「その他」に入り、絞りが効かなくなっていた。
+     一覧は経営管理が書き出す custIds（単価設定と集荷ルートから集めたID）を使う。 */
+  const co = companyForId(t);
+  const coCusts = (co && Array.isArray(co.custIds) && co.custIds.length) ? co.custIds.map(String) : null;
   return list.filter(c=>{
     const corps = Array.isArray(c.corps) ? c.corps.map(String) : null;
     const drvs  = Array.isArray(c.driverIds) ? c.driverIds.map(String) : null;
     if(drvs && drvs.indexOf(String(cid))>=0) return true;   // 個別指定があれば優先
+    if(coCusts) return coCusts.indexOf(String(c.id))>=0;    // 会社に担当顧客があればそれで決める
     if(!corps || !corps.length) return true;                // 未設定なら制限しない
     return corps.indexOf(String(corp))>=0;
   });
@@ -3590,15 +3664,59 @@ async function jetCustReload(btn){
     if(m) m.textContent="まだ読み込めません。通信を確認して、もう一度お試しください。";
   }
 }
+/* ★ 2026-12-10.3: 担当外の顧客の呼び出し（急な応援用）。
+   ふだんの一覧（custsForId）に出ない顧客を、名前・IDで探して「この便だけ」選べる。
+   恒久の担当紐づけは変えない。記録には担当外の印（S.custExt）を残す。 */
+let _custForced = "";
+function _extLabel(){ return '<span style="color:var(--blue);font-size:12px;font-weight:700;margin-left:6px">担当外</span>'; }
+function _custExtraToggle(){
+  const w=$("sCustSearchWrap"); if(!w) return;
+  const open = w.style.display==="none";
+  w.style.display = open ? "" : "none";
+  if(open) setTimeout(()=>{ const s=$("sCustSearch"); if(s) s.focus(); },60);
+}
+function _custSearchRender(){
+  const res=$("sCustSearchRes"); if(!res) return;
+  const q=String($("sCustSearch")?.value||"").trim();
+  const qn=q.replace(/\s+/g,"");
+  if(!qn){ res.innerHTML=""; return; }
+  const scoped=new Set(custsForId($("sId")?$("sId").value:"").map(c=>String(c.id)));
+  const hit=jetCustList().filter(c=>{
+    const nm=String(c.name||"").replace(/\s+/g,"");
+    return nm.indexOf(qn)>=0 || String(c.id).indexOf(qn)>=0;
+  }).slice(0,8);
+  if(!hit.length){ res.innerHTML='<div class="note">見つかりません（顧客名かIDを確認してください）</div>'; return; }
+  res.innerHTML=hit.map(c=>{
+    const ext = !scoped.has(String(c.id));
+    return '<button type="button" class="reload" style="min-height:44px;margin-bottom:6px" '
+      +'onclick="_custSummon(\''+escH(String(c.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'"))+'\')">'
+      +escH(c.name||("顧客"+c.id))+(ext?_extLabel():"")+'</button>';
+  }).join("");
+}
+function _custSummon(id){
+  _custForced = String(id||"");
+  _custPick   = _custForced;
+  const w=$("sCustSearchWrap"); if(w) w.style.display="none";
+  const s=$("sCustSearch"); if(s) s.value="";
+  const res=$("sCustSearchRes"); if(res) res.innerHTML="";
+  paintCustSelect();
+}
 // 顧客選択を描画する。IDを入れるまでは出さない。該当が1社ならその顧客を表示して確定する。
 function paintCustSelect(){
   const sel = $("sCust");
   if(!sel) return;
   const id   = $("sId") ? $("sId").value : "";
-  const list = custsForId(id);
+  let list = custsForId(id);
+  // 担当外として呼び出した顧客を一覧に足す（一覧に無ければ末尾に）
+  if(_custForced){
+    const fc = jetCustById(_custForced);
+    if(fc && !list.some(c=>String(c.id)===String(_custForced))) list = list.concat([Object.assign({},fc,{_ext:true})]);
+  }
   const fld  = $("sCustField");
   const msg  = $("sCustMsg");
   const box  = $("sCustBtns");
+  const ext  = $("sCustExtra");
+  const isExt = c => !!(c && c._ext);
   // select は値の受け皿。集荷スタートはここを読む。
   const setOpts = (arr,cur)=>{
     sel.innerHTML = arr.length
@@ -3609,18 +3727,21 @@ function paintCustSelect(){
   };
   if(!String(id||"").trim()){
     // IDが未入力の間は顧客名を出さない
+    _custForced="";
     setOpts([],"");
     if(box) box.innerHTML="";
+    if(ext) ext.style.display="none";
     if(fld) fld.style.display = "none";
     if(msg) msg.textContent = "";
     return;
   }
+  if(fld) fld.style.display = "";
+  if(ext) ext.style.display = "";   // IDが入っていれば担当外の呼び出しは出す
   if(!list.length){
     setOpts([],"");
-    if(fld) fld.style.display = "";
     if(box) box.innerHTML='<button type="button" class="reload" onclick="jetCustReload(this)">顧客を読み込み直す</button>';
     if(msg) msg.textContent = jetCustList().length
-      ? "このIDで計数できる顧客がありません。大阪急配へご連絡ください。"
+      ? "このIDで計数できる顧客がありません。担当外の顧客は下から呼び出せます。"
       : "顧客の一覧が読み込めていません。通信を確認して読み込み直してください。";
     return;
   }
@@ -3628,23 +3749,39 @@ function paintCustSelect(){
             : (list.some(c=>String(c.id)===String(S.custId)) ? S.custId
             : (list.length===1 ? list[0].id : ""));
   setOpts(list,cur);
-  if(fld) fld.style.display = "";
   if(list.length===1){
     // 選ぶ必要はないが、どの顧客として記録されるかは必ず見せる
-    if(box) box.innerHTML='<div id="sCustOne">'+escH(list[0].name||("顧客"+list[0].id))+'</div>';
-    if(msg) msg.textContent="この顧客の集荷として記録します";
+    const c=list[0];
+    if(box) box.innerHTML='<div id="sCustOne">'+escH(c.name||("顧客"+c.id))+(isExt(c)?_extLabel():"")+'</div>';
+    if(msg) msg.textContent = isExt(c) ? "担当外の顧客としてこの便を記録します" : "この顧客の集荷として記録します";
   }else{
     if(box) box.innerHTML = list.map(c=>
       '<button type="button" class="'+(String(cur)===String(c.id)?"on":"")+'" '
       +'onclick="jetCustPick(\''+escH(String(c.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'"))+'\')">'
-      +escH(c.name||("顧客"+c.id))+'</button>').join("");
-    if(msg) msg.textContent = cur ? "" : "どの顧客の集荷かを選んでください";
+      +escH(c.name||("顧客"+c.id))+(isExt(c)?_extLabel():"")+'</button>').join("");
+    const curc = list.find(c=>String(c.id)===String(cur));
+    if(msg) msg.textContent = !cur ? "どの顧客の集荷かを選んでください"
+                            : (isExt(curc) ? "担当外の顧客としてこの便を記録します" : "");
   }
 }
 
 const PIN_SALT   = "osq-jscan-pin-v1";
-const PIN_STAFF_H  = "38d62f159f1b3d7f01f262d87a5c9b210342bb074e2dde369a3de48746f20283";  // 大阪急配（社内）
-const PIN_CLIENT_H = "4777b718813fd452e161b374421486d85c12473356efab6f9265b2412ca5de4c";  // お客様（閲覧・提出用CSVのみ）
+/* ★ 2026-12-07.1: 社内・お客様の暗証番号ハッシュをソースから外し、
+   Firebase（nikki/jet_settings/staffPinHash・clientPinHash）に置く。
+   公開ソース（GitHub Pages）にハッシュがあると、4桁は総当たりで一瞬で割れる。
+   下の2つは「まだ一度も暗証番号を設定していないとき」だけ使う初期値で、
+   管理画面で変更すると以後は Firebase の値が優先され、この初期値は無効になる。
+   お客様用URL（?c=）では初期値を使わない（初期値はソースにあるため、
+   使えると顧客端末から社内に入れてしまう。社内は通常のURLから入る）。 */
+const PIN_STAFF_DEFAULT_H  = "38d62f159f1b3d7f01f262d87a5c9b210342bb074e2dde369a3de48746f20283";  // 初期値：1108
+const PIN_CLIENT_DEFAULT_H = "4777b718813fd452e161b374421486d85c12473356efab6f9265b2412ca5de4c";  // 初期値：0981
+/* ★ 2026-12-10.1: 当面は 1108・0981 を今までどおり使う方針のため、
+   Firebase に値が無ければ、通常URL・お客様URL（?c=）のどちらでも初期値に落とす。
+   管理画面で強い暗証番号に変えると、以後は Firebase の値が優先される（通常URLで有効）。
+   お客様URLの端末は設計上 jet_settings を読めないため、初期値のまま運用が続く。
+   お客様端末まで完全に切り替えるのは Firebase ルールの段階2 で行う。 */
+function staffPinHash(){ return (SET && SET.staffPinHash) || PIN_STAFF_DEFAULT_H; }
+function clientPinHash(){ return (SET && SET.clientPinHash) || PIN_CLIENT_DEFAULT_H; }
 async function pinHash(p){
   const b = new TextEncoder().encode(PIN_SALT + "|" + String(p));
   const d = await crypto.subtle.digest("SHA-256", b);
@@ -4162,13 +4299,16 @@ $("btnAdmin").onclick=()=>{
         try{ h=await pinHash(t); }
         catch(e){ notify("照合できませんでした",""); return; }
         await loadJetCusts();
+        // ★ 2026-12-07.1: 社内・お客様の暗証番号は Firebase(jet_settings) にあるため、
+        //   照合の前に読み直して最新にする（社内用の通常URLのときだけ中身が入る）。
+        try{ await loadSettings(); }catch(e){}
         const target = isCustMode() ? jetCustBySlug(CUST_SLUG) : null;
-        if(h===PIN_STAFF_H){
+        if(h===staffPinHash()){
           isStaff=true;
           admCustId = admCustId || (target && target.id) || S.custId || null;
         } else if(target && target.pinHash && h===target.pinHash){
           isStaff=false; admCustId=String(target.id);
-        } else if(!isCustMode() && h===PIN_CLIENT_H){
+        } else if(!isCustMode() && h===clientPinHash()){
           // 旧: 単一の顧客用番号（ジェット1社時代）。顧客マスタ移行までの互換。
           isStaff=false; admCustId = admCustId || S.custId || null;
         } else {
@@ -4338,6 +4478,35 @@ if(_btnPinChange) _btnPinChange.onclick=async ()=>{
     notify("変更できませんでした","通信を確認してもう一度お試しください。");
   }
 };
+/* ★ 2026-12-07.1: 社内の暗証番号の状態表示と変更（社内用のみ）。 */
+function staffPinRender(){
+  const st=$("staffPinState"); if(!st) return;
+  const set = !!(SET && SET.staffPinHash);
+  st.textContent = set ? "状態：変更済み（通常URLで新しい番号が有効）"
+                       : "状態：初期値（1108）のまま。今はこのまま使えます。保守委託などの前に変更してください。";
+  st.style.color = set ? "#2E7D32" : "#8A6D00";
+}
+const _btnStaffPinChange=$("btnStaffPinChange");
+if(_btnStaffPinChange) _btnStaffPinChange.onclick=async ()=>{
+  const msg=$("staffPinMsg"); const show=(t,c)=>{ if(msg){ msg.textContent=t; msg.style.color=c||"#A8231C"; } };
+  const cur=String($("spinCur")?.value||"").trim();
+  const n1 =String($("spinNew")?.value||"").trim();
+  const n2 =String($("spinNew2")?.value||"").trim();
+  if(n1!==n2){ show("新しい入力が一致しません"); return; }
+  if(n1.length<8){ show("新しい暗証番号は8文字以上にしてください"); return; }
+  if(!/^[0-9A-Za-z]+$/.test(n1)){ show("英数字で入力してください（記号は使えません）"); return; }
+  if(/^(.)\1+$/.test(n1)){ show("同じ文字の繰り返しは避けてください"); return; }
+  try{
+    const ch=await pinHash(cur);
+    if(ch!==staffPinHash()){ show("今の暗証番号が違います"); return; }
+    const nh=await pinHash(n1);
+    const ok=await saveSettings({staffPinHash:nh});   // Firebase(jet_settings)へ。全端末共通
+    if(!ok){ show("変更できませんでした。通信を確認してもう一度お試しください。"); return; }
+    ["spinCur","spinNew","spinNew2"].forEach(id=>{ const e=$(id); if(e) e.value=""; });
+    show("社内の暗証番号を変更しました。次回から全端末で新しい番号になります。","#2E7D32");
+    staffPinRender();
+  }catch(e){ show("変更できませんでした。通信を確認してもう一度お試しください。"); }
+};
 $("btnAdmLogout").onclick=async ()=>{
   adminOK=false; isStaff=false;
   JET_ADJ = {};                      // ★ 2026-10-02.1: 訂正の控えも捨てる
@@ -4405,6 +4574,7 @@ function renderAdmin(){
 function paintAdminDay(day,remoteLoaded){
   admCurDay=day;
   $("admInternal").className=isStaff?"":"hide";
+  if(isStaff){ try{ staffPinRender(); }catch(e){} try{ _rngFillCust(); }catch(e){} }   // ★ 2026-12-07.1 / 2026-12-10.2
   if(!day.shifts.length){
     $("admSummary").innerHTML='<p class="note">'+(remoteLoaded?"この日のデータがありません":"読み込み中")+'</p>';
     $("admList").innerHTML=""; return;
@@ -4854,6 +5024,80 @@ $("btnWipeToday").onclick=()=>{
         notify(date+" のデータを消去しました","");
       }}); }});
 };
+/* ★ 2026-12-10.2: 期間の便データ（開始・締め）CSV。顧客ひとつ・1便1行。 */
+const _RNG_DOW="日月火水木金土";
+function _rngDateList(from,to){
+  const out=[]; const a=new Date(from+"T00:00:00"), b=new Date(to+"T00:00:00");
+  if(isNaN(a)||isNaN(b)||a>b) return out;
+  for(let d=new Date(a); d<=b; d.setDate(d.getDate()+1)){
+    out.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"));
+  }
+  return out;
+}
+function _rngFillCust(){
+  const sel=$("rngCust"); if(!sel) return;
+  const cur=sel.value;
+  const list=(typeof jetCustList==="function"?jetCustList():[]).slice()
+    .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ja"));
+  sel.innerHTML=list.map(c=>'<option value="'+String(c.id)+'">'+escH(c.name||("顧客"+c.id))+"</option>").join("");
+  if(cur && list.some(c=>String(c.id)===cur)) sel.value=cur;
+  else{ const mine=String(S.custId||""); if(list.some(c=>String(c.id)===mine)) sel.value=mine; }
+  if(!$("rngMonth").value){ const n=new Date(); $("rngMonth").value=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0"); }
+}
+const _btnRngCsv=$("btnRngCsv");
+if(_btnRngCsv) _btnRngCsv.onclick=async()=>{
+  if(!isStaff) return;
+  const msg=$("rngMsg"); const show=(t,c)=>{ if(msg){ msg.textContent=t; msg.style.color=c||"#A8231C"; } };
+  const custId=String($("rngCust")?.value||"").trim();
+  if(!custId){ show("顧客を選んでください"); return; }
+  const cName=(jetCustById(custId)||{}).name||("顧客"+custId);
+  let from=String($("rngFrom")?.value||""), to=String($("rngTo")?.value||"");
+  if(!(from&&to)){
+    const m=String($("rngMonth")?.value||"");    // YYYY-MM
+    if(!/^\d{4}-\d{2}$/.test(m)){ show("年月、または開始日と終了日を入れてください"); return; }
+    const y=+m.slice(0,4), mo=+m.slice(5,7);
+    from=m+"-01"; to=m+"-"+String(new Date(y,mo,0).getDate()).padStart(2,"0");
+  }
+  const dates=_rngDateList(from,to);
+  if(!dates.length){ show("期間が正しくありません（開始日が終了日より後です）"); return; }
+  if(dates.length>92){ show("期間が長すぎます。92日（約3か月）までにしてください。"); return; }
+  show("書き出し中… "+from+" 〜 "+to,"#4A5B6B");
+  const HEAD="顧客,日付,曜,便,計数ドライバー,運搬ドライバー,開始,締め,所要(分),通常,5cm,合計\n";
+  let out=HEAD, rows=0, daysWith=0;
+  for(const date of dates){
+    let v=null;
+    try{ v=await fetchJetScan(custId,date,true); }catch(e){}
+    if(!v||typeof v!=="object") continue;
+    const recs=Object.values(v).filter(j=>j&&!isGone(j.key));
+    if(!recs.length) continue;
+    daysWith++;
+    // その日の締め時刻順に通し番号（未締めは後ろ）
+    recs.sort((a,b)=>{
+      const ac=a.closedAt||0, bc=b.closedAt||0;
+      if(!!ac!==!!bc) return ac?-1:1;
+      return (ac-bc)||((a.startedAt||0)-(b.startedAt||0));
+    });
+    const dow=_RNG_DOW[new Date(date+"T00:00:00").getDay()]||"";
+    recs.forEach((j,i)=>{
+      const n3=(j.c3!=null?Number(j.c3):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)!=="5").length:0))||0;
+      const n5=(j.c5!=null?Number(j.c5):(Array.isArray(j.scans)?j.scans.filter(x=>String(x.size)==="5").length:0))||0;
+      const mins=(j.startedAt&&j.closedAt)?Math.round((j.closedAt-j.startedAt)/60000):"";
+      // 運搬ドライバーは記録にあれば出す（計数した人と運ぶ人が違う場合）。無ければ空。
+      const row=[cName,date,dow,String(i+1),(j.driverName||""),(j.carrierName||""),
+        j.startedAt?hms(j.startedAt):"", j.closedAt?hms(j.closedAt):"未締め", mins, n3, n5, (n3+n5)];
+      out+=row.map(_csvCell).join(",")+"\n";
+      rows++;
+    });
+  }
+  if(!rows){ show("この期間・顧客のデータがありません（"+from+" 〜 "+to+"）"); return; }
+  const fn="便時刻_"+String(cName).replace(/[\\\/:*?"<>|,\s]+/g,"_")+"_"+from.replace(/-/g,"")+"-"+to.replace(/-/g,"")+".csv";
+  download(fn,out);
+  show("書き出しました："+rows+"便／"+daysWith+"日分（"+from+" 〜 "+to+"）","#2E7D32");
+};
+function _csvCell(v){
+  const s=String(v==null?"":v);
+  return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
 $("btnExpAll").onclick=async()=>{
   if(!isStaff) return;
   admArchive=readArchive();
