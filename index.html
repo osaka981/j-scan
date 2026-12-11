@@ -546,7 +546,9 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
 <!-- 管理画面 -->
 <div class="sheet full" id="shAdmin">
   <div class="sheethead">
-    <button class="btn sm dim" data-close>戻る</button>
+    <!-- ★ 2026-12-10.19: 管理画面トップの「戻る」は撤去（出口はログアウト）。
+         会社名を広く見せるため。便の明細などの詳細画面には別の「戻る」(detBack)がある。 -->
+    <button class="btn sm dim hide" data-close>戻る</button>
     <!-- ★ 2026/09/12: 誰の画面かが分かるよう顧客名を出す -->
     <span class="ttl" id="admTitle">管理画面</span>
     <!-- ★ 2026-12-10.11: 顧客の選び直しはヘッダー（ログアウトの横）に -->
@@ -2248,7 +2250,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-10.17";
+const APP_VER="2026-12-10.19";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -5220,6 +5222,8 @@ function admPickChoose(id){
 function admTab(name){
   ['today','month','submit','settings'].forEach(k=>{ const p=$("pane-"+k); if(p) p.classList.toggle("hide", k!==name); });
   document.querySelectorAll('#admTabs .admtab').forEach(b=>b.classList.toggle('on', b.getAttribute('data-tab')===name));
+  // ★ 2026-12-10.18: 日付欄は「当日」「提出用」だけに出す（月間は自前の期間指定、設定では無関係）
+  const _df=$("admDateField"); if(_df) _df.classList.toggle("hide", !(name==='today'||name==='submit'));
   if(name==='month'){
     if(!$("amMonth").value){ const n=new Date(); $("amMonth").value=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0"); }
     if(!_amLast) amRender();
