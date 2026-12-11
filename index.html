@@ -322,6 +322,15 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
          経営管理の「計数を行う顧客」に登録された顧客だけが並ぶ。 -->
     <!-- ★ 2026/09/14: 顧客の選択をプルダウンからタップ式のボタンへ。
          select は値の受け皿として残す（集荷スタート側がここを読むため）。 -->
+    <!-- ★ 2026-12-11.22 Stage2: 入口をID先頭に。まずID→ドライバー名・電話→顧客の順。 -->
+    <div class="field"><label for="sId">ID</label><input id="sId" type="tel" inputmode="numeric" autocomplete="off">
+      <div class="note" id="sIdMsg" style="margin-top:4px"></div></div>
+    <div class="field"><label for="sDrv">ドライバー名</label><input id="sDrv" type="text" placeholder="氏名"></div>
+    <div class="field"><label for="sTel">電話番号</label><input id="sTel" type="tel" inputmode="tel" placeholder="090-0000-0000"></div>
+    <!-- ★ 2026/09/12: 多顧客対応。どの顧客の計数かを選ぶ。
+         経営管理の「計数を行う顧客」に登録された顧客だけが並ぶ。 -->
+    <!-- ★ 2026/09/14: 顧客の選択をプルダウンからタップ式のボタンへ。
+         select は値の受け皿として残す（集荷スタート側がここを読むため）。 -->
     <div class="field" id="sCustField"><label>顧客</label>
       <select id="sCust" style="display:none"></select>
       <div id="sCustBtns"></div>
@@ -336,11 +345,9 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
           <div id="sCustSearchRes" style="margin-top:6px"></div>
         </div>
       </div></div>
-    <div class="field"><label for="sId">ID</label><input id="sId" type="tel" inputmode="numeric" autocomplete="off">
-      <div class="note" id="sIdMsg" style="margin-top:4px"></div></div>
-    <div class="field"><label for="sBin">便名</label><input id="sBin" type="text" placeholder="第1便"></div>
-    <div class="field"><label for="sDrv">ドライバー名</label><input id="sDrv" type="text" placeholder="氏名"></div>
-    <div class="field"><label for="sTel">電話番号</label><input id="sTel" type="tel" inputmode="tel" placeholder="090-0000-0000"></div>
+    <!-- ★ 2026-12-11.22 Stage2: 便名は自動採番（第1便→第2便…）にしたため入力欄は隠す。
+         集荷スタート側は空/「第N便」なら自動採番するので、要素だけ残す。 -->
+    <div class="field" id="sBinField" style="display:none"><label for="sBin">便名</label><input id="sBin" type="text" placeholder="第1便"></div>
     <button class="btn go wide" id="btnStart">集荷スタート</button>
     <!-- ★ 2026-12-11.21: 新トップ Stage1。ID＋顧客を決めてから作業ページ（ハブ）を開く。 -->
     <button class="btn wide" id="btnToHub" style="margin-top:8px">この集荷先の作業ページを開く</button>
@@ -2306,7 +2313,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-11.21";
+const APP_VER="2026-12-11.22";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
