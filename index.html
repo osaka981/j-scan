@@ -59,6 +59,11 @@ header .bsub{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidde
 /* start view */
 #vStart{flex:1;overflow-y:auto;padding:16px 14px 24px}
 #vHub{flex:1;overflow-y:auto}
+#vCust{flex:1;overflow-y:auto}
+#vCust .custbtn,#custExtRes .custbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:16px 14px;margin-bottom:10px;cursor:pointer;font-family:inherit}
+#vCust .custbtn:active,#custExtRes .custbtn:active{background:#F1F5F9}
+#vCust .custbtn .cn{flex:1;font-size:16px;font-weight:700;color:var(--ink)}
+#vCust .custbtn .ar{color:var(--blue);font-weight:700}
 #vHub .hubcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:12px}
 #vHub .hubcard h3{margin:0 0 8px;font-size:14px;color:var(--ink)}
 #vHub .hubline{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
@@ -348,9 +353,11 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     <!-- ★ 2026-12-11.22 Stage2: 便名は自動採番（第1便→第2便…）にしたため入力欄は隠す。
          集荷スタート側は空/「第N便」なら自動採番するので、要素だけ残す。 -->
     <div class="field" id="sBinField" style="display:none"><label for="sBin">便名</label><input id="sBin" type="text" placeholder="第1便"></div>
-    <button class="btn go wide" id="btnStart">集荷スタート</button>
-    <!-- ★ 2026-12-11.21: 新トップ Stage1。ID＋顧客を決めてから作業ページ（ハブ）を開く。 -->
-    <button class="btn wide" id="btnToHub" style="margin-top:8px">この集荷先の作業ページを開く</button>
+    <!-- ★ 2026-12-11.23 Stage3: ID→名前確認のあと「次へ」で集荷先選択へ。 -->
+    <button class="btn go wide" id="btnNext">次へ（集荷先を選ぶ）</button>
+    <button class="btn go wide hide" id="btnStart">集荷スタート</button>
+    <!-- ★ 2026-12-11.21: 旧Stage1導線（Stage3で非表示） -->
+    <button class="btn wide hide" id="btnToHub" style="margin-top:8px">この集荷先の作業ページを開く</button>
     <button class="btn wide dim hide" id="btnOther">別のドライバーで始める</button>
     <div class="prev" id="startPrev"></div>
   </div>
@@ -400,10 +407,30 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
   <p class="note" id="verNote" style="text-align:center;margin-top:2px"></p>
 </div>
 
+<!-- ============ 集荷先選択 Stage3 ============ -->
+<div id="vCust" class="hide">
+  <header style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:#F3F6FA">
+    <button class="btn sm dim" id="custBack">戻る</button>
+    <span style="flex:1;font-size:17px;font-weight:700">集荷先を選ぶ</span>
+    <span id="custDrv" style="font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%"></span>
+  </header>
+  <div style="padding:14px 14px 28px">
+    <p class="note" id="custMsg" style="margin:0 0 10px">担当の集荷先をタップすると、その集荷先の作業ページが開きます。</p>
+    <div id="custList"></div>
+    <div style="height:1px;background:var(--line);margin:14px 0"></div>
+    <button type="button" id="custExtToggle" style="background:none;border:none;color:var(--blue);font-size:14px;text-decoration:underline;padding:4px 0;cursor:pointer">担当外の集荷先を呼び出す</button>
+    <div id="custExtWrap" style="display:none;margin-top:6px">
+      <input id="custExtSearch" type="text" inputmode="text" autocomplete="off" placeholder="集荷先名またはID" oninput="renderCustExt()">
+      <div id="custExtRes" style="margin-top:6px"></div>
+    </div>
+    <p class="note">急な応援のとき用。呼び出した集荷先はその場かぎりで記録します。</p>
+  </div>
+</div>
+
 <!-- ============ 作業ページ（ハブ） Stage1 ============ -->
 <div id="vHub" class="hide">
   <header style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:#F3F6FA">
-    <button class="btn sm dim" id="hubBack">集荷先を選び直す</button>
+    <button class="btn sm dim hide" id="hubBack">集荷先を選び直す</button>
     <span style="flex:1;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="hubName">集荷先</span>
     <span id="hubBinBadge" style="background:var(--ok-bg);color:var(--ok);border:1px solid #9FCBB4;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap">本日 0便</span>
   </header>
@@ -2313,7 +2340,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-11.22";
+const APP_VER="2026-12-11.23";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -2734,6 +2761,7 @@ function showView(){
   keepAwake(scan);
   paintCall();
   try{ const h=$("vHub"); if(h) h.className="hide"; }catch(e){}   // ★ 2026-12-11.21: ハブは明示的にだけ出す
+  try{ const cv=$("vCust"); if(cv) cv.className="hide"; }catch(e){}  // ★ 2026-12-11.23: 集荷先選択も明示的にだけ
   $("vStart").className=scan?"hide":"";
   $("vScan").className=scan?"":"hide";
   if(scan) $("vScan").style.display="flex";
@@ -2743,6 +2771,7 @@ function openShiftIdx(){ return S.shifts.findIndex(sh=>!sh.closed); }
 function prepStart(){
   // ★ 2026/09/12: 顧客の登録が増えている場合があるので、開始画面を出すたびに作り直す
   try{ paintCustSelect(); }catch(e){}
+  try{ applyNewTop(); }catch(e){}   // ★ 2026-12-11.23 Stage3: 開始画面は「次へ」導線（顧客選択は別画面）
   const oi=openShiftIdx();
   $("btnResume").className="btn wide"+(oi<0?" hide":"");
   if(oi>=0) $("btnResume").textContent=S.shifts[oi].bin+"（計数中）に戻る";
@@ -2899,6 +2928,8 @@ function openHub(custId){
   const nm=$("hubName"); if(nm) nm.textContent=(c&&c.name)||("顧客"+_hubCust);
   const h=$("vHub"); if(h) h.className="";
   $("vStart").className="hide"; $("vScan").className="hide";
+  const cv=$("vCust"); if(cv) cv.className="hide";   // ★ 2026-12-11.23: 集荷先選択から来たとき確実に隠す
+  try{ keepAwake(false); }catch(e){}
   renderHubBins();
   const p=postOf(_hubCust);
   const pb=$("hubPost");
@@ -2932,11 +2963,95 @@ $("btnToHub").onclick=()=>{
   openHub(custId);
 };
 $("hubBack").onclick=()=>{ const h=$("vHub"); if(h) h.className="hide"; showView(); };
+
+/* ===== Stage3: 入口をID先頭→集荷先選択（別画面）→ハブ。業務終了まで他の集荷先に行けないロック ===== */
+function applyNewTop(){
+  if(isCustMode()) return;   // 顧客用URLは従来のまま（applyCustModeが処理）
+  // 新フローの導線だけ出す。旧フローのボタン・顧客欄は隠す（要素は残す）。
+  const hide=(id)=>{ const e=$(id); if(e){ e.className=(e.className||"").replace(/\bhide\b/g,"").trim()+" hide"; } };
+  const show=(id,cls)=>{ const e=$(id); if(e){ e.className=cls; } };
+  show("btnNext","btn go wide");
+  hide("btnStart"); hide("btnToHub"); hide("btnPhoto"); hide("btnSumFromStart");
+  const sc=$("sCustField"); if(sc) sc.style.display="none";
+}
+$("btnNext").onclick=()=>{
+  const id=$("sId").value.trim();
+  if(!id){ notify("IDが未入力です","先にIDを入力してください。"); return; }
+  const drv=$("sDrv").value.trim();
+  if(!drv){ notify("ドライバー名が未入力です","IDを入力するとドライバー名が表示されます。"); return; }
+  // 端末アカウントの会社と食い違う場合は進ませない（既存ルールに合わせる）
+  try{ const _d=findDriver(id); if(_d && !devAcctAllows(_d)) return; }catch(e){}
+  showCustSelect();
+};
+function showCustSelect(){
+  _custForced="";
+  const cv=$("vCust"); if(cv) cv.className="";
+  $("vStart").className="hide"; $("vScan").className="hide"; const h=$("vHub"); if(h) h.className="hide";
+  const dn=$("custDrv"); if(dn) dn.textContent=($("sDrv").value||"").trim();
+  const et=$("custExtWrap"); if(et) et.style.display="none";
+  const es=$("custExtSearch"); if(es) es.value="";
+  const er=$("custExtRes"); if(er) er.innerHTML="";
+  renderCustSelect();
+  window.scrollTo(0,0);
+}
+function _custLineHtml(c){
+  const safe=escH(String(c.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'"));
+  return '<button type="button" class="custbtn" onclick="pickCustToHub(\''+safe+'\')">'
+    +'<span class="cn">'+escH(c.name||("顧客"+c.id))+'</span><span class="ar">›</span></button>';
+}
+function renderCustSelect(){
+  const id=$("sId")?$("sId").value:"";
+  const list=custsForId(id);
+  const box=$("custList"), msg=$("custMsg");
+  if(!list.length){
+    if(box) box.innerHTML='<button type="button" class="custbtn" onclick="jetCustReload(this)"><span class="cn">集荷先を読み込み直す</span><span class="ar">↻</span></button>';
+    if(msg) msg.textContent=jetCustList().length?"このIDで担当の集荷先がありません。担当外は下から呼び出せます。":"集荷先の一覧が読み込めていません。通信を確認して読み込み直してください。";
+    return;
+  }
+  if(msg) msg.textContent="担当の集荷先をタップすると、その集荷先の作業ページが開きます。";
+  if(box) box.innerHTML=list.map(_custLineHtml).join("");
+}
+function renderCustExt(){
+  const q=($("custExtSearch").value||"").trim().toLowerCase();
+  const er=$("custExtRes"); if(!er) return;
+  if(!q){ er.innerHTML=""; return; }
+  const hits=jetCustList().filter(c=>{
+    const nm=(c.name||"").toLowerCase(), idv=String(c.id||"").toLowerCase();
+    return nm.includes(q)||idv.includes(q);
+  }).slice(0,20);
+  er.innerHTML=hits.length?hits.map(_custLineHtml).join(""):'<p class="note">該当する集荷先がありません。</p>';
+}
+$("custExtToggle").onclick=()=>{ const w=$("custExtWrap"); if(w){ const open=w.style.display!=="none"; w.style.display=open?"none":"block"; if(!open) setTimeout(()=>{ try{$("custExtSearch").focus();}catch(e){} },50); } };
+function pickCustToHub(id){
+  const cid=String(id||"");
+  // 担当一覧に無ければ担当外として記録する印をつける
+  const inList=custsForId($("sId")?$("sId").value:"").some(c=>String(c.id)===cid);
+  _custForced = inList ? "" : cid;
+  openHub(cid);
+}
+$("custBack").onclick=()=>{ const cv=$("vCust"); if(cv) cv.className="hide"; showView(); };
 $("hubStart").onclick=()=>{ if($("sCust")) $("sCust").value=_hubCust; const h=$("vHub"); if(h) h.className="hide"; $("btnStart").onclick(); };
 $("hubPhoto").onclick=()=>{ openPhotoSheet(); };
 $("hubSum").onclick=()=>{ sumWho=null; sumCust=String(_hubCust||"")||null; openSummary(); };
 $("hubCall").onclick=()=>{ const t=(postOf(_hubCust).tel||"").trim(); if(!t){ notify("発信先が未設定です","管理画面（社内）で設定してください。"); return; } location.href="tel:"+t.replace(/[^0-9+]/g,""); };
-$("hubFinish").onclick=()=>{ const h=$("vHub"); if(h) h.className="hide"; $("vStart").className=""; $("btnFinish").onclick(); };
+$("hubFinish").onclick=()=>{
+  // ★ 2026-12-11.23 Stage3: この集荷先の業務終了。締めていない便があれば止める。
+  //   記録したうえで集荷先選択へ戻る（＝ここで初めて他の集荷先へ移れる）。
+  const oi=openShiftIdx();
+  if(oi>=0){ notify("締めていない便があります",S.shifts[oi].bin+" を計数画面で締めてください。"); return; }
+  const drv=$("sDrv").value.trim();
+  const mine=S.shifts.filter(sh=>sh.closed && sameDriver(sh,$("sId").value,drv) && String(sh.custId||"")===String(_hubCust));
+  const c=jetCustById(_hubCust);
+  const cn=(c&&c.name)||("顧客"+_hubCust);
+  ask({title:"この集荷先の業務終了",
+    body:cn+"　"+drv+"　"+hhmm(Date.now())+(mine.length?"\n本日 "+mine.length+"便":"\n（この集荷先の便はありません）"),
+    okText:"終了して集荷先選択へ",
+    onOk:()=>{
+      if(mine.length){ S.ends.push({driver:drv,tel:$("sTel").value.trim(),ts:Date.now(),custId:String(_hubCust),custName:cn}); save(); }
+      beep(660,140,.06);
+      showCustSelect();
+    }});
+};
 
 /* ---------- 描画 ---------- */
 let renderQ=false;
@@ -3406,7 +3521,10 @@ function doClose(sh){
   sh.closed=true; sh.closedAt=Date.now(); save(); markDirty(sh); scheduleSync(0);
   sumWho=driverKeyOf(sh)||"__all";        // 締めた本人の便だけを表示
   sumCust=String(sh.custId||S.custId||"")||null;   // ★ 2026/09/14: 顧客も締めた便に合わせる
-  beep(880,120,.06); openSummary(); showView();
+  beep(880,120,.06); openSummary();
+  // ★ 2026-12-11.23 Stage3: ハブ経由で始めた便は、締めたらその集荷先のハブへ戻る（要約シートの下）。
+  if(_hubCust && String(sh.custId||S.custId||"")===String(_hubCust)){ try{ openHub(_hubCust); return; }catch(e){} }
+  showView();
 }
 $("btnClose").onclick=()=>{
   const sh=cur();
@@ -4182,7 +4300,7 @@ async function custChangePassword(cur, next){
 // 顧客用モードでは計数の操作を出さない（閲覧とCSVだけ）
 function applyCustMode(){
   if(!isCustMode()) return;
-  ["btnStart","btnOther","btnPhoto","btnResume","btnFinish","btnSumFromStart"]
+  ["btnStart","btnOther","btnPhoto","btnResume","btnFinish","btnSumFromStart","btnNext","btnToHub"]
     .forEach(id=>{ const e=$(id); if(e) e.className=(e.className||"").replace(/\bhide\b/g,"")+" hide"; });
   const card=$("sCustField"); if(card) card.style.display="none";
   ["sId","sBin","sDrv","sTel"].forEach(id=>{
