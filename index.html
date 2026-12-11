@@ -60,6 +60,8 @@ header .bsub{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidde
 #vStart{flex:1;overflow-y:auto;padding:16px 14px 24px}
 #vHub{flex:1;overflow-y:auto}
 #vCust{flex:1;overflow-y:auto}
+/* ★ 2026-12-11.24 Stage3: 顧客選択は別画面(vCust)に移したので、開始画面の顧客欄・担当外呼び出しは常に隠す。 */
+#vStart #sCustField{display:none!important}
 #vCust .custbtn,#custExtRes .custbtn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:16px 14px;margin-bottom:10px;cursor:pointer;font-family:inherit}
 #vCust .custbtn:active,#custExtRes .custbtn:active{background:#F1F5F9}
 #vCust .custbtn .cn{flex:1;font-size:16px;font-weight:700;color:var(--ink)}
@@ -442,22 +444,23 @@ select.day{width:100%;padding:11px 12px;font-size:16px;font-family:inherit;color
     </div>
 
     <div class="hubcard">
-      <h3>自分の本日の集荷</h3>
+      <!-- ★ 2026-12-11.24: 「出発前に発信」（発信先の電話）をこのカード右端に。 -->
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <h3 style="margin:0;flex:1">自分の本日の集荷</h3>
+        <button class="btn sm" id="hubCall" style="width:auto;white-space:nowrap">出発前に発信</button>
+      </div>
       <div id="hubBins"></div>
+      <p class="note" id="hubPostNote" style="margin-top:6px"></p>
     </div>
 
-    <div class="hubcard">
-      <h3>作業メニュー</h3>
-      <button class="btn wide photo" id="hubPhoto" style="margin-top:0">回収資料の写真提出</button>
-      <button class="btn wide" id="hubSum">本日の集計を見る</button>
-    </div>
-
-    <div class="hubcard">
-      <h3>発信先（担当郵便局）</h3>
-      <div id="hubPost" style="font-size:14px"></div>
-      <button class="btn wide" id="hubCall" style="margin-top:8px">電話をかける</button>
-      <p class="note">番号の登録・変更は管理画面（社内）またはお客様が行います。</p>
-    </div>
+    <!-- ★ 2026-12-11.24: 作業メニューは折り畳み -->
+    <details class="hubcard" id="hubMenuBox">
+      <summary style="font-weight:700;cursor:pointer;font-size:14px">作業メニュー</summary>
+      <div style="margin-top:10px">
+        <button class="btn wide photo" id="hubPhoto" style="margin-top:0">回収資料の写真提出</button>
+        <button class="btn wide" id="hubSum">本日の集計を見る</button>
+      </div>
+    </details>
 
     <button class="btn wide danger" id="hubFinish">業務終了</button>
     <p class="note">業務終了を押すまで、この集荷先の作業を続けられます。</p>
@@ -2340,7 +2343,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 /* ---------- 版の確認と自動更新（開始画面でのみ） ---------- */
-const APP_VER="2026-12-11.23";
+const APP_VER="2026-12-11.24";
 $("verNote").textContent="版 "+APP_VER;
 /* ★ 2026/09/19: 顧客用URL(?c=...)のまま更新できるようにする。
    これまで location.pathname だけで開き直していたため ?c= が消え、
@@ -2932,11 +2935,9 @@ function openHub(custId){
   try{ keepAwake(false); }catch(e){}
   renderHubBins();
   const p=postOf(_hubCust);
-  const pb=$("hubPost");
-  if(pb) pb.innerHTML = (p.tel||"").trim()
-    ? (escH(p.name||"郵便局")+'<div class="note" style="margin:2px 0 0">'+escH(p.tel)+'</div>')
-    : '<span class="note" style="color:#A8231C">発信先が未設定です（管理画面で設定）</span>';
   const cb=$("hubCall"); if(cb) cb.disabled=!(p.tel||"").trim();
+  const pn=$("hubPostNote");
+  if(pn){ const t=(p.tel||"").trim(); pn.textContent=t?"":"発信先が未設定です（管理画面で設定）"; pn.style.color=t?"":"#A8231C"; }
   window.scrollTo(0,0);
 }
 function renderHubBins(){
@@ -3030,7 +3031,18 @@ function pickCustToHub(id){
   openHub(cid);
 }
 $("custBack").onclick=()=>{ const cv=$("vCust"); if(cv) cv.className="hide"; showView(); };
-$("hubStart").onclick=()=>{ if($("sCust")) $("sCust").value=_hubCust; const h=$("vHub"); if(h) h.className="hide"; $("btnStart").onclick(); };
+$("hubStart").onclick=()=>{
+  // ★ 2026-12-11.24: sCust に該当optionが無いと値が入らないため、無ければ足してから設定。
+  const sc=$("sCust");
+  if(sc){
+    if(![...sc.options].some(o=>String(o.value)===String(_hubCust))){
+      const o=document.createElement("option"); o.value=String(_hubCust); o.textContent=String(_hubCust); sc.appendChild(o);
+    }
+    sc.value=String(_hubCust);
+  }
+  const h=$("vHub"); if(h) h.className="hide";
+  $("btnStart").onclick();
+};
 $("hubPhoto").onclick=()=>{ openPhotoSheet(); };
 $("hubSum").onclick=()=>{ sumWho=null; sumCust=String(_hubCust||"")||null; openSummary(); };
 $("hubCall").onclick=()=>{ const t=(postOf(_hubCust).tel||"").trim(); if(!t){ notify("発信先が未設定です","管理画面（社内）で設定してください。"); return; } location.href="tel:"+t.replace(/[^0-9+]/g,""); };
